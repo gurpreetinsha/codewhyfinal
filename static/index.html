@@ -68,10 +68,7 @@
 
 <section class="hero"><div><div class="eyebrow">Codebase intelligence, not guesswork</div><h1>Know your code.<br><span style="color:var(--lime)">Know the why.</span></h1><p>Map the moving parts, uncover hidden dependencies, and ask the questions your code never documented.</p></div><div class="actions"><button class="btn" id="demo-btn">↗ Load demo</button><button class="btn primary" onclick="document.getElementById('repo-url').focus()">＋ Connect repository</button></div></section>
 <section class="connect"><div class="spark">✳</div><div class="connect-copy"><strong>Bring a codebase into focus</strong><small>Connect a GitHub repository to map its architecture in seconds.</small></div><div class="connect-form"><input id="repo-url" placeholder="https://github.com/owner/repository"><button class="btn primary" id="scan-btn">Scan repo →</button></div></section>
-<section class="card" id="github-repos-card" style="display:none;margin-bottom:18px">
-  <div class="card-head"><h2>Your GitHub repositories</h2><small id="github-repo-count">LOADING</small><button class="btn" id="refresh-repos-btn" style="padding:6px 10px">Refresh</button></div>
-  <div id="github-repo-list" class="debt-list"><div class="empty">Sign in with GitHub to list repositories you can access.</div></div>
-</section>
+
 <section class="stats">
 <div class="stat"><label>Source files</label><strong id="s-files">—</strong><small>Across the repository</small></div><div class="stat"><label>Functions</label><strong id="s-functions">—</strong><small>Detected definitions</small></div><div class="stat"><label>Relationships</label><strong id="s-edges">—</strong><small>Imports + definitions + calls</small></div><div class="stat"><label>Debt signals</label><strong id="s-debt">—</strong><small>Heuristic findings</small></div>
 </section>
