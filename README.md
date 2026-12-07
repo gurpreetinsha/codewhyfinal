@@ -1,5 +1,7 @@
 # CODEWHY
 
+> **Public demo mode:** No Google or GitHub sign-in is required to open the workspace or analyze public GitHub repositories. Paste a public repository URL and explore it. Private repositories and GitHub write/commit actions are not available without GitHub authorization.
+
 **Understand your codebase. Discover why it is the way it is.**
 
 CODEWHY is an AI engineering-intelligence and repository-security workspace. It connects source structure, dependency relationships, GitHub history, static security signals and Sarvam AI explanations so developers can investigate unfamiliar code and assess proposed changes with evidence.
@@ -82,7 +84,7 @@ The FastAPI application is exported from `app/index.py`, which is a Vercel-suppo
 For a public-repository hackathon demo, configure these Project → Settings → Environment Variables:
 
 - `SARVAM_API_KEY`: enables live code explanations, investigations and voice features.
-- `AUTH_REQUIRED`: leave `false` for the no-login public-repository demo.
+- Authentication is disabled for the public demo; no OAuth credentials or session secret are needed to browse public repositories.
 - `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`: optional; without them the graph uses the in-memory fallback.
 
 Redeploy after changing environment variables. Check `/api/health` after deployment to see which integrations are configured.
@@ -132,32 +134,9 @@ Generate a session secret:
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ~~~
 
-## OAuth setup
+## Public access
 
-### Google sign-in
-
-1. Create an OAuth 2.0 Client ID of type **Web application** in Google Cloud Console and configure the OAuth consent screen.
-2. Add your deployed origin to **Authorized JavaScript origins** and the exact callback URL `https://YOUR_DOMAIN/api/auth/google/callback` to **Authorized redirect URIs**.
-3. Set `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, and `GOOGLE_OAUTH_REDIRECT_URI` in the deployment environment.
-4. Google sign-in requests only `openid email profile`. The backend exchanges the authorization code and validates the ID token with Google's token verification endpoint, including audience, issuer, signature/expiry validation and verified email, before creating a CODEWHY session.
-5. Google sign-in establishes CODEWHY identity; it does not grant GitHub repository access. Users who need private-repository browsing or commit features must also authorize GitHub.
-
-### GitHub OAuth setup
-
-1. Create a GitHub OAuth App in GitHub Developer Settings.
-2. Set the Authorization callback URL to https://YOUR_DOMAIN/api/auth/callback.
-3. Add the client ID, client secret and exact redirect URL to your deployment environment.
-4. Set a strong SESSION_SECRET and set AUTH_REQUIRED=true.
-5. Add GitHub usernames to ADMIN_GITHUB_USERS and REVIEWER_GITHUB_USERS as needed.
-
-The GitHub OAuth flow requests read:user user:email repo so users can scan private repositories available to their GitHub account. Google sign-in is an independent identity provider and does not request GitHub scopes. GitHub's OAuth repo scope is broad; review the permission prompt carefully. For a production enterprise rollout, prefer a GitHub App with narrowly scoped read-only repository permissions and an organisation installation/approval policy.
-
-Roles:
-- Developer: scan and investigate their own connected repository workspaces.
-- Reviewer: developer capabilities plus pull-request review.
-- Admin: reviewer capabilities plus audit-event access.
-
-Repository workspaces are namespaced by signed-in GitHub user. API routes enforce the session and repository owner when AUTH_REQUIRED=true. Sessions use HTTP-only cookies, CSRF tokens on write requests, encrypted OAuth tokens at rest, expiry and logout invalidation. Local logout clears the stored token when the user's last session ends; revoke the OAuth App in GitHub Settings → Applications to revoke the provider-side grant. Audit events cover sign-in/out, scans, security scans, investigations, change simulations and PR reviews.
+CODEWHY is configured as a public, no-login repository explorer. Visitors can scan and inspect public GitHub repositories by URL. Private repositories and GitHub write operations require GitHub authorization and are intentionally not part of this public flow.
 
 ## Sarvam integration
 
@@ -250,12 +229,6 @@ CODEWHY includes an examiner-friendly subscription demonstration at `/account`.
 
 ### Bring your own Sarvam AI key
 
-1. Sign in through Google or GitHub. To browse private repositories or commit code, also connect GitHub.
-2. Open **Plans & API Keys** from the workspace header.
-3. Paste your Sarvam API key and choose **Validate & save**.
-4. CODEWHY checks the key with a minimal Sarvam chat-completion request, then encrypts it server-side. The raw key is never returned to the browser.
-5. To switch back to the deployment-level `SARVAM_API_KEY`, choose **Remove saved key**.
+Personal Sarvam keys and account plan management are not exposed in the public no-login workspace. Configure `SARVAM_API_KEY` as a server environment variable to enable AI features.
 
-**Required security configuration:** set `SESSION_SECRET` to a random value of at least 32 characters. The existing Fernet encryption helper derives the BYOK encryption key from this secret. Do not commit secrets or API keys to the repository.
 
-**Deployment note:** the current authentication/database layer uses SQLite. Its Vercel `/tmp` fallback is ephemeral and not shared across serverless instances, so it is suitable for a demo but not durable multi-instance subscription/key storage. For production, use a persistent database and a managed secrets/encryption strategy before accepting real customers.
