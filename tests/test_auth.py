@@ -92,7 +92,7 @@ def test_disconnect_user_clears_token_and_sessions(tmp_path, monkeypatch):
 
 
 def test_github_oauth_start_and_error_handling(monkeypatch):
-    monkeypatch.setattr(main, "oauth_ready", lambda: True)
+    monkeypatch.setattr(main, "github_oauth_ready", lambda: True)
     monkeypatch.setattr(main, "OAUTH_CLIENT_ID", "test-client")
     monkeypatch.setattr(main, "OAUTH_REDIRECT_URI", "https://codewhy.example/api/auth/callback")
     client = TestClient(main.app, follow_redirects=False)
@@ -245,7 +245,7 @@ def test_github_oauth_start_uses_short_lived_browser_state_cookie(monkeypatch):
     from fastapi.testclient import TestClient
     from app import main
 
-    monkeypatch.setattr(main, "oauth_ready", lambda: True)
+    monkeypatch.setattr(main, "github_oauth_ready", lambda: True)
     monkeypatch.setattr(main, "OAUTH_CLIENT_ID", "test-client")
     monkeypatch.setattr(main, "OAUTH_REDIRECT_URI", "https://codewhy.example/api/auth/callback")
     client = TestClient(main.app, follow_redirects=False)
@@ -306,3 +306,55 @@ def test_github_repo_listing_requires_session_and_returns_minimal_repo_data(monk
     assert payload["repositories"][0]["full_name"] == "octo/private-project"
     assert payload["repositories"][0]["private"] is True
     assert payload["repositories"][0]["permissions"]["push"] is True
+
+
+def test_google_identity_creates_session_without_github_token(tmp_path, monkeypatch):
+    database = tmp_path / "google-auth.sqlite3"
+    monkeypatch.setattr(auth, "DB_PATH", str(database))
+    monkeypatch.setattr(auth, "SESSION_SECRET", "test-secret-" + "x" * 48)
+    auth.init_auth_db()
+
+    google_user = {
+        "id": -123456789,
+        "login": "google-user@example.com",
+        "name": "Google User",
+        "avatar_url": "https://example.com/avatar.png",
+    }
+    sid, csrf = auth.create_session(google_user, "", provider="google")
+    session = auth.get_session(sid)
+
+    assert session["provider"] == "google"
+    assert session["login"] == "google-user@example.com"
+    assert session["access_token"] == ""
+    assert session["has_token"] is False
+    assert auth.valid_csrf(session, csrf)
+
+    # Linking GitHub later updates the same identity rather than creating a second user.
+    auth.create_session(google_user, "github-access-token", provider="google")
+    linked = auth.get_session(sid)
+    assert linked is not None
+    assert linked["provider"] == "google"
+    assert linked["access_token"] == "github-access-token"
+
+
+def test_google_oauth_start_and_state_validation(monkeypatch):
+    monkeypatch.setattr(main, "google_oauth_ready", lambda: True)
+    monkeypatch.setattr(main, "GOOGLE_CLIENT_ID", "google-test-client")
+    monkeypatch.setattr(main, "GOOGLE_REDIRECT_URI", "https://codewhy.example/api/auth/google/callback")
+    client = TestClient(main.app, follow_redirects=False)
+
+    response = client.get("/api/auth/google")
+    assert response.status_code == 302
+    location = response.headers["location"]
+    assert location.startswith("https://accounts.google.com/o/oauth2/v2/auth?")
+    state = parse_qs(urlparse(location).query)["state"][0]
+    assert parse_qs(urlparse(location).query)["scope"] == ["openid email profile"]
+    assert response.cookies.get(main.GOOGLE_OAUTH_STATE_COOKIE) == state
+    assert "httponly" in response.headers["set-cookie"].lower()
+
+    rejected = client.get(
+        "/api/auth/google/callback",
+        params={"code": "fake-code", "state": "attacker-state"},
+    )
+    assert rejected.status_code == 302
+    assert "auth_error" in rejected.headers["location"]
