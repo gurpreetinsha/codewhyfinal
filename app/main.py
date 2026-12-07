@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 
 from app.security import redact_source, security_report, scan_source
 from app.auth import (
-    AUTH_REQUIRED, CSRF_COOKIE, OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, OAUTH_REDIRECT_URI,
+    CSRF_COOKIE, OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, OAUTH_REDIRECT_URI,
     GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, github_oauth_ready, google_oauth_ready,
     SESSION_COOKIE, audit, audit_list, create_session, delete_session, get_session, init_auth_db,
     load_investigations, load_security_scans, oauth_ready, save_investigation, save_security_scan,
@@ -96,6 +96,8 @@ _CURRENT_SARVAM_KEY: ContextVar[str] = ContextVar("codewhy_sarvam_key", default=
 _CURRENT_USER_ID: ContextVar[int] = ContextVar("codewhy_user_id", default=0)
 def current_sarvam_api_key() -> str:
     return _CURRENT_SARVAM_KEY.get() or SARVAM_API_KEY
+
+AUTH_REQUIRED = False  # Public no-login deployment; environment flags cannot re-enable authentication.
 
 init_auth_db()
 init_monetization_db()
@@ -1890,8 +1892,6 @@ async def review_pull_request(repo_id: str, req: PullRequestReviewRequest, reque
     if not graph:
         raise HTTPException(404, "Scan the base repository first.")
     user = getattr(request.state, "user", None)
-    if AUTH_REQUIRED and not user:
-        raise HTTPException(401, "Sign in to review pull requests.")
     match = re.match(r"^https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pull/(\d+)", req.url.strip())
     if not match:
         raise HTTPException(400, "Enter a GitHub pull request URL.")
