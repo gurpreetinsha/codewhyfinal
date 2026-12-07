@@ -1632,16 +1632,6 @@ async def sentinel_investigate(req: SentinelInvestigateRequest, request: Request
     if not graph:
         raise HTTPException(404, "Repository not found. Scan it first.")
 
-    # Access control verification
-    user = getattr(request.state, "user", None)
-    owner = REPO_OWNERS.get(req.repo_id)
-    if owner:
-        if owner.startswith("anon:"):
-            if user or owner != "anon:" + getattr(request.state, "anonymous_id", ""):
-                raise HTTPException(403, "Repository access denied.")
-        elif owner != "anonymous":
-            if not user or owner.lower() != user["login"].lower():
-                raise HTTPException(403, "Repository access denied.")
 
     stages = []
     t_start = time.time()
