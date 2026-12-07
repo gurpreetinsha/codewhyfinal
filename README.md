@@ -83,12 +83,12 @@ The FastAPI application is exported from `app/index.py`, which is a Vercel-suppo
 For a public-repository hackathon demo, configure these Project → Settings → Environment Variables:
 
 - `SARVAM_API_KEY`: enables live code explanations, investigations and voice features.
-- Authentication is disabled for the public demo; no OAuth credentials or session secret are needed to browse public repositories.
+- Authentication has been removed; no login credentials or session configuration are used.
 - `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`: optional; without them the graph uses the in-memory fallback.
 
 Redeploy after changing environment variables. Check `/api/health` after deployment to see which integrations are configured.
 
-**Vercel demo limitation:** Vercel's writable `/tmp` directory is used for SQLite, but it is temporary and local to an individual function instance. Repository snapshots and graph fallback are also held in process memory. This is acceptable for a single-instance demo flow, but scans, sessions and history are not durable across cold starts or multiple instances. Do not enable authenticated multi-user/private-repository use or treat this as production storage until shared persistent database and source storage are configured. For durable hackathon judging/demo data, use the Docker deployment with a persistent `./data` volume and a configured Neo4j instance.
+**Vercel demo limitation:** Vercel's writable `/tmp` directory is used for SQLite, but it is temporary and local to an individual function instance. Repository snapshots and graph fallback are also held in process memory. This is acceptable for a single-instance demo flow, but scans, history is not durable across cold starts or multiple instances. Do not treat this as production storage until shared persistent database and source storage are configured. For durable hackathon judging/demo data, use the Docker deployment with a persistent `./data` volume and a configured Neo4j instance.
 
 ### Local Python
 
@@ -116,12 +116,6 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 | DATABASE_PATH | No | Defaults to ./data/codewhy.sqlite3; Compose uses /data/codewhy.sqlite3 |
 | CORS_ORIGINS | No | Comma-separated allowed origins; leave empty for same-origin |
 | MAX_REPO_FILES | No | Maximum files per scan; defaults to 350 |
-
-Generate a session secret:
-
-~~~bash
-python -c "import secrets; print(secrets.token_urlsafe(48))"
-~~~
 
 ## Public access
 
@@ -197,7 +191,7 @@ CODEWHY is a hackathon-stage engineering assistant, not a certified security sca
 - Source snapshots are held in process memory; use one application worker unless you add shared persistent source storage and a distributed job/session design.
 - Before production rollout, add organisation allowlists/SSO, stronger tenant isolation, a GitHub App installation flow, persistent source/object storage, distributed rate limiting, observability, backup/restore, retention controls, and a formal security review.
 
-Never commit .env, OAuth secrets, API keys, private keys or repository source snapshots.
+Never commit .env, API keys, private keys or repository source snapshots.
 
 ## License
 
