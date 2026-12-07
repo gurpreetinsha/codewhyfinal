@@ -6,8 +6,6 @@ import json
 import os
 import re
 import time
-import secrets
-import hmac
 from contextvars import ContextVar
 from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
@@ -26,14 +24,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.security import redact_source, security_report, scan_source
-from app.auth import (
-    CSRF_COOKIE, OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, OAUTH_REDIRECT_URI,
-    GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, github_oauth_ready, google_oauth_ready,
-    SESSION_COOKIE, audit, audit_list, create_session, delete_session, get_session, init_auth_db,
-    load_investigations, load_security_scans, oauth_ready, save_investigation, save_security_scan,
-    valid_csrf, save_sentinel_investigation, load_sentinel_investigations, get_sentinel_investigation,
-    update_sentinel_finding_status, get_sentinel_finding_statuses, delete_sentinel_investigation,
-    list_users, get_user, update_user_role, update_user_status, disconnect_user
+from app.storage import (
+    audit, audit_list, init_storage_db, load_investigations, load_security_scans,
+    save_investigation, save_security_scan, save_sentinel_investigation,
+    load_sentinel_investigations, get_sentinel_investigation,
+    update_sentinel_finding_status, get_sentinel_finding_statuses,
+    delete_sentinel_investigation
 )
 from app.monetization import (
     PLANS, init_monetization_db, get_subscription, set_demo_plan, record_ai_usage,
@@ -91,15 +87,13 @@ REPO_OWNERS: dict[str, str] = {}
 SECURITY_REPORTS: dict[str, dict[str, Any]] = {}
 SENTINEL_GRAPHS: dict[str, dict[str, Any]] = {}
 RATE_BUCKETS: dict[str, list[float]] = defaultdict(list)
-OAUTH_STATE_COOKIE = "codewhy_oauth_state"
 _CURRENT_SARVAM_KEY: ContextVar[str] = ContextVar("codewhy_sarvam_key", default="")
 _CURRENT_USER_ID: ContextVar[int] = ContextVar("codewhy_user_id", default=0)
 def current_sarvam_api_key() -> str:
     return _CURRENT_SARVAM_KEY.get() or SARVAM_API_KEY
 
-AUTH_REQUIRED = False  # Public no-login deployment; environment flags cannot re-enable authentication.
 
-init_auth_db()
+init_storage_db()
 init_monetization_db()
 init_shield_db()
 
@@ -544,14 +538,9 @@ class VulnerabilityReportRequest(BaseModel):
     affected_component: str = Field(default="")
 
 @app.middleware("http")
-async def auth_and_tenant_middleware(request: Request, call_next):
+async def public_request_middleware(request: Request, call_next):
     raw_path = request.url.path
     client_ip = request.client.host if request.client else "unknown"
-
-    # Authentication and account-management endpoints are disabled in public demo mode.
-    if raw_path.startswith(("/api/auth/", "/api/account/", "/api/admin/")) or raw_path == "/api/github/repos":
-        from fastapi.responses import JSONResponse
-        return JSONResponse({"detail": "This public workspace does not use accounts or sign-in."}, status_code=404)
 
     # 1. Request Method Validation
     if request.method in {"TRACE", "TRACK", "CONNECT"}:
@@ -654,16 +643,10 @@ async def auth_and_tenant_middleware(request: Request, call_next):
                 },
             )
 
-    # Ignore any legacy session cookies: this deployment is intentionally anonymous.
     user = None
-    anon_id = request.cookies.get("codewhy_anon", "") or secrets.token_urlsafe(18)
+    anon_id = "anonymous"
     request.state.user = user
     request.state.anonymous_id = anon_id
-    public_paths = {
-        "/api/health", "/api/auth/status", "/api/auth/github", "/api/auth/callback",
-        "/api/auth/google", "/api/auth/google/callback", "/api/auth/logout", "/api/trust-center", "/api/trust-center/soc2", "/api/trust-center/report-vulnerability"
-    }
-
     # Public demo mode: repository workspaces are accessible without user sessions.
     personal_sarvam_key = get_sarvam_key(user.get("id") if user else None)
     sarvam_key_token = _CURRENT_SARVAM_KEY.set(personal_sarvam_key or SARVAM_API_KEY)
@@ -673,8 +656,6 @@ async def auth_and_tenant_middleware(request: Request, call_next):
     finally:
         _CURRENT_SARVAM_KEY.reset(sarvam_key_token)
         _CURRENT_USER_ID.reset(user_id_token)
-    if not user and not request.cookies.get("codewhy_anon"):
-        response.set_cookie("codewhy_anon", anon_id, httponly=True, secure=request.url.scheme == "https", samesite="lax", max_age=60 * 60 * 24 * 30, path="/")
 
     # 5. Security Headers Injection
     response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains; preload"
@@ -695,366 +676,6 @@ async def auth_and_tenant_middleware(request: Request, call_next):
     )
     return response
 
-
-@app.get("/api/auth/status")
-async def auth_status(request: Request):
-    user = getattr(request.state, "user", None)
-    return {
-        "auth_required": AUTH_REQUIRED,
-        "oauth_configured": github_oauth_ready(),
-        "github_oauth_configured": github_oauth_ready(),
-        "google_oauth_configured": google_oauth_ready(),
-        "authenticated": bool(user),
-        "user": ({
-            "id": user["id"],
-            "login": user["login"],
-            "name": user.get("name") or user["login"],
-            "avatar_url": user.get("avatar_url", ""),
-            "role": user.get("role", "developer"),
-            "status": user.get("status", "active"),
-            "has_token": user.get("has_token", True),
-            "provider": user.get("provider", "github")
-        } if user else None),
-        "csrf_token": request.cookies.get(CSRF_COOKIE, "")
-    }
-
-@app.get("/api/auth/github")
-async def github_oauth_start():
-    if not github_oauth_ready():
-        raise HTTPException(503, "GitHub OAuth is not configured. Set GITHUB_OAUTH_CLIENT_ID, GITHUB_OAUTH_CLIENT_SECRET and GITHUB_OAUTH_REDIRECT_URI.")
-    state = secrets.token_urlsafe(32)
-    from urllib.parse import urlencode
-    params = urlencode({"client_id": OAUTH_CLIENT_ID, "redirect_uri": OAUTH_REDIRECT_URI, "scope": "read:user user:email repo", "state": state})
-    response = RedirectResponse("https://github.com/login/oauth/authorize?" + params, status_code=302)
-    response.set_cookie(
-        OAUTH_STATE_COOKIE, state, httponly=True,
-        secure=OAUTH_REDIRECT_URI.startswith("https://"),
-        samesite="lax", max_age=600, path="/api/auth",
-    )
-    return response
-
-@app.get("/api/auth/callback")
-async def github_oauth_callback(
-    request: Request,
-    code: str | None = None,
-    state: str | None = None,
-    error: str | None = None,
-    error_description: str | None = None
-):
-    from urllib.parse import quote
-    # 1. Handle user cancellation or error returned by GitHub
-    if error:
-        err_msg = error_description or error or "GitHub authentication was cancelled."
-        response = RedirectResponse(f"/?auth_error={quote(err_msg)}", status_code=302)
-        response.delete_cookie(OAUTH_STATE_COOKIE, path="/api/auth")
-        audit(None, "auth.cancelled", "", err_msg)
-        return response
-
-    if not code or not state:
-        response = RedirectResponse("/?auth_error=Missing%20authorization%20code%20or%20state.", status_code=302)
-        response.delete_cookie(OAUTH_STATE_COOKIE, path="/api/auth")
-        return response
-
-    expected_state = request.cookies.get(OAUTH_STATE_COOKIE, "")
-    if not expected_state or not hmac.compare_digest(expected_state, state):
-        response = RedirectResponse("/?auth_error=OAuth%20state%20expired%20or%20invalid.%20Please%20try%20again.", status_code=302)
-        response.delete_cookie(OAUTH_STATE_COOKIE, path="/api/auth")
-        return response
-
-    async with httpx.AsyncClient(timeout=20) as client:
-        token_response = await client.post(
-            "https://github.com/login/oauth/access_token",
-            headers={"Accept": "application/json"},
-            json={
-                "client_id": OAUTH_CLIENT_ID,
-                "client_secret": OAUTH_CLIENT_SECRET,
-                "code": code,
-                "redirect_uri": OAUTH_REDIRECT_URI
-            }
-        )
-        if token_response.status_code >= 400:
-            response = RedirectResponse("/?auth_error=GitHub%20token%20exchange%20failed.", status_code=302)
-            response.delete_cookie(OAUTH_STATE_COOKIE, path="/api/auth")
-            return response
-        token_data = token_response.json()
-        access_token = token_data.get("access_token")
-        if not access_token:
-            err = token_data.get("error_description") or "GitHub did not issue an access token."
-            response = RedirectResponse(f"/?auth_error={quote(err)}", status_code=302)
-            response.delete_cookie(OAUTH_STATE_COOKIE, path="/api/auth")
-            return response
-
-        profile_response = await client.get(
-            "https://api.github.com/user",
-            headers={"Authorization": f"Bearer {access_token}", "Accept": "application/vnd.github+json"}
-        )
-        if profile_response.status_code >= 400:
-            response = RedirectResponse("/?auth_error=Could%20not%20retrieve%20GitHub%20profile.", status_code=302)
-            response.delete_cookie(OAUTH_STATE_COOKIE, path="/api/auth")
-            return response
-        profile = profile_response.json()
-
-    # If a Google-authenticated user starts GitHub OAuth, attach the GitHub
-    # authorization to that existing CODEWHY identity instead of creating a second account.
-    current_user = get_session(request.cookies.get(SESSION_COOKIE, ""))
-    if current_user and current_user.get("provider") == "google":
-        linked_profile = {
-            "id": current_user["id"],
-            "login": current_user["login"],
-            "name": current_user.get("name") or current_user["login"],
-            "avatar_url": current_user.get("avatar_url", ""),
-        }
-        sid, csrf = create_session(linked_profile, access_token, provider="google")
-        user = {"id": current_user["id"], "login": current_user["login"]}
-        audit(user, "auth.github_link", profile.get("login", ""), "GitHub OAuth linked to Google identity")
-    else:
-        sid, csrf = create_session(profile, access_token)
-        user = {"id": profile["id"], "login": profile["login"]}
-        audit(user, "auth.login", "", "GitHub OAuth")
-    response = RedirectResponse("/?auth_success=1", status_code=302)
-    secure = OAUTH_REDIRECT_URI.startswith("https://")
-    response.set_cookie(SESSION_COOKIE, sid, httponly=True, secure=secure, samesite="lax", max_age=43200, path="/")
-    response.set_cookie(CSRF_COOKIE, csrf, httponly=False, secure=secure, samesite="lax", max_age=43200, path="/")
-    response.delete_cookie(OAUTH_STATE_COOKIE, path="/api/auth")
-    return response
-
-
-GOOGLE_OAUTH_STATE_COOKIE = "codewhy_google_oauth_state"
-
-@app.get("/api/auth/google")
-async def google_oauth_start():
-    if not google_oauth_ready():
-        raise HTTPException(503, "Google sign-in is not configured. Set GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET and GOOGLE_OAUTH_REDIRECT_URI.")
-    from urllib.parse import urlencode
-    state = secrets.token_urlsafe(32)
-    params = urlencode({
-        "client_id": GOOGLE_CLIENT_ID,
-        "redirect_uri": GOOGLE_REDIRECT_URI,
-        "response_type": "code",
-        "scope": "openid email profile",
-        "state": state,
-        "prompt": "select_account",
-    })
-    response = RedirectResponse("https://accounts.google.com/o/oauth2/v2/auth?" + params, status_code=302)
-    response.set_cookie(
-        GOOGLE_OAUTH_STATE_COOKIE, state, httponly=True,
-        secure=GOOGLE_REDIRECT_URI.startswith("https://"),
-        samesite="lax", max_age=600, path="/api/auth",
-    )
-    return response
-
-
-@app.get("/api/auth/google/callback")
-async def google_oauth_callback(
-    request: Request,
-    code: str | None = None,
-    state: str | None = None,
-    error: str | None = None,
-    error_description: str | None = None,
-):
-    from urllib.parse import quote
-    def fail(message: str):
-        response = RedirectResponse(f"/?auth_error={quote(message)}", status_code=302)
-        response.delete_cookie(GOOGLE_OAUTH_STATE_COOKIE, path="/api/auth")
-        return response
-
-    if error:
-        return fail(error_description or error or "Google sign-in was cancelled.")
-    if not code or not state:
-        return fail("Missing Google authorization code or state.")
-    expected_state = request.cookies.get(GOOGLE_OAUTH_STATE_COOKIE, "")
-    if not expected_state or not hmac.compare_digest(expected_state, state):
-        return fail("Google sign-in state expired or was invalid. Please try again.")
-
-    async with httpx.AsyncClient(timeout=20) as client:
-        token_response = await client.post(
-            "https://oauth2.googleapis.com/token",
-            data={
-                "code": code,
-                "client_id": GOOGLE_CLIENT_ID,
-                "client_secret": GOOGLE_CLIENT_SECRET,
-                "redirect_uri": GOOGLE_REDIRECT_URI,
-                "grant_type": "authorization_code",
-            },
-            headers={"Accept": "application/json"},
-        )
-        if token_response.status_code >= 400:
-            return fail("Google authorization-code exchange failed.")
-        token_data = token_response.json()
-        id_token = token_data.get("id_token")
-        if not id_token:
-            return fail("Google did not return an ID token.")
-
-        verify_response = await client.get(
-            "https://oauth2.googleapis.com/tokeninfo",
-            params={"id_token": id_token},
-        )
-        if verify_response.status_code >= 400:
-            return fail("Google ID token could not be verified.")
-        claims = verify_response.json()
-
-    if (
-        claims.get("aud") != GOOGLE_CLIENT_ID
-        or claims.get("iss") not in {"accounts.google.com", "https://accounts.google.com"}
-        or not claims.get("sub")
-        or claims.get("email_verified") not in {True, "true"}
-    ):
-        return fail("Google identity token is invalid or the email is not verified.")
-
-    google_subject = str(claims["sub"])
-    # Stable negative integer IDs keep Google identities separate from positive GitHub IDs
-    # while remaining compatible with CODEWHY's existing SQLite foreign keys.
-    internal_id = -int(hashlib.sha256(("google:" + google_subject).encode()).hexdigest()[:15], 16)
-    email = str(claims.get("email", "")).strip().lower()
-    profile = {
-        "id": internal_id,
-        "login": email,
-        "name": claims.get("name") or email,
-        "avatar_url": claims.get("picture", ""),
-    }
-    sid, csrf = create_session(profile, "", provider="google")
-    audit({"id": internal_id, "login": email}, "auth.login", "", "Google OAuth")
-    response = RedirectResponse("/?auth_success=1", status_code=302)
-    secure = GOOGLE_REDIRECT_URI.startswith("https://")
-    response.set_cookie(SESSION_COOKIE, sid, httponly=True, secure=secure, samesite="lax", max_age=43200, path="/")
-    response.set_cookie(CSRF_COOKIE, csrf, httponly=False, secure=secure, samesite="lax", max_age=43200, path="/")
-    response.delete_cookie(GOOGLE_OAUTH_STATE_COOKIE, path="/api/auth")
-    return response
-
-@app.post("/api/auth/logout")
-async def auth_logout(request: Request):
-    user = getattr(request.state, "user", None)
-    delete_session(request.cookies.get(SESSION_COOKIE, ""))
-    audit(user, "auth.logout")
-    from fastapi.responses import JSONResponse
-    response = JSONResponse({"status": "logged_out"})
-    response.delete_cookie(SESSION_COOKIE, path="/")
-    response.delete_cookie(CSRF_COOKIE, path="/")
-    return response
-
-@app.get("/api/github/repos")
-async def github_repositories(request: Request, page: int = 1, per_page: int = 100):
-    """List repositories visible to the signed-in GitHub account."""
-    user = getattr(request.state, "user", None)
-    if not user or not user.get("access_token"):
-        raise HTTPException(401, "Sign in with GitHub to list your repositories.")
-    page = max(1, min(page, 100))
-    per_page = max(1, min(per_page, 100))
-    headers = {
-        "Authorization": f"Bearer {user['access_token']}",
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-    }
-    async with httpx.AsyncClient(timeout=25, headers=headers) as client:
-        response = await client.get(
-            "https://api.github.com/user/repos",
-            params={"visibility": "all", "affiliation": "owner,collaborator,organization_member",
-                    "sort": "updated", "per_page": per_page, "page": page},
-        )
-    if response.status_code == 401:
-        raise HTTPException(401, "GitHub access expired. Sign in again.")
-    if response.status_code == 403:
-        raise HTTPException(403, "GitHub denied repository listing. Check OAuth repository permissions or organisation approval.")
-    if response.status_code >= 400:
-        raise HTTPException(response.status_code, "Could not list GitHub repositories.")
-    repos = response.json()
-    return {"repositories": [{
-        "id": item["id"], "full_name": item["full_name"], "name": item["name"],
-        "description": item.get("description"), "private": item.get("private", False),
-        "default_branch": item.get("default_branch", "main"), "language": item.get("language"),
-        "stargazers_count": item.get("stargazers_count", 0),
-        "html_url": item.get("html_url"), "updated_at": item.get("updated_at"),
-        "permissions": {"push": bool((item.get("permissions") or {}).get("push")),
-                        "admin": bool((item.get("permissions") or {}).get("admin"))},
-    } for item in repos], "page": page, "per_page": per_page}
-
-@app.post("/api/auth/disconnect")
-async def auth_disconnect(request: Request):
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in first.")
-    disconnect_user(user["id"])
-    audit(user, "auth.disconnect", "", "GitHub account disconnected")
-    from fastapi.responses import JSONResponse
-    response = JSONResponse({"status": "disconnected"})
-    response.delete_cookie(SESSION_COOKIE, path="/")
-    response.delete_cookie(CSRF_COOKIE, path="/")
-    return response
-
-@app.get("/api/auth/repositories")
-async def user_repositories(request: Request):
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in with GitHub to view your authorized repositories.")
-    if user.get("status") == "suspended":
-        raise HTTPException(403, "Account suspended.")
-    token = user.get("access_token")
-    if not token:
-        raise HTTPException(400, "No active GitHub connection. Reconnect your GitHub account.")
-
-    async with httpx.AsyncClient(timeout=20) as client:
-        res = await client.get(
-            "https://api.github.com/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member",
-            headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
-        )
-        if res.status_code == 401:
-            disconnect_user(user["id"])
-            raise HTTPException(401, "GitHub authorization expired or was revoked. Please sign in again.")
-        if res.status_code >= 400:
-            raise HTTPException(502, f"Failed to fetch repositories from GitHub ({res.status_code}).")
-        raw_repos = res.json()
-
-    repos = []
-    for r in raw_repos:
-        repos.append({
-            "id": r["id"],
-            "full_name": r["full_name"],
-            "name": r["name"],
-            "owner": r["owner"]["login"] if isinstance(r.get("owner"), dict) else "",
-            "private": bool(r.get("private")),
-            "html_url": r.get("html_url", ""),
-            "default_branch": r.get("default_branch", "main"),
-            "description": r.get("description") or ""
-        })
-    return {"repositories": repos}
-
-@app.get("/api/admin/users")
-async def get_admin_users(request: Request):
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
-    return {"users": list_users()}
-
-@app.patch("/api/admin/users/{github_id}/role")
-async def change_user_role(github_id: int, req: RoleUpdateRequest, request: Request):
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
-    try:
-        updated = update_user_role(github_id, req.role, admin_user=user)
-        return {"status": "ok", "user": updated}
-    except (ValueError, KeyError) as e:
-        raise HTTPException(400, str(e))
-
-@app.patch("/api/admin/users/{github_id}/status")
-async def change_user_status(github_id: int, req: StatusUpdateRequest, request: Request):
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
-    if user["id"] == github_id and req.status.lower() == "suspended":
-        raise HTTPException(400, "Users cannot suspend their own account.")
-    try:
-        updated = update_user_status(github_id, req.status, admin_user=user)
-        return {"status": "ok", "user": updated}
-    except (ValueError, KeyError) as e:
-        raise HTTPException(400, str(e))
-
-@app.get("/api/admin/audit")
-async def get_audit(request: Request, limit: int = 100):
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
-    return {"events": audit_list(limit)}
 
 # --- CODEWHY SECURITY SHIELD & TRUST CENTER ENDPOINTS ---
 
@@ -1109,9 +730,6 @@ async def report_vulnerability_endpoint(req: VulnerabilityReportRequest, request
 @app.get("/api/admin/security/stats")
 async def admin_security_stats(request: Request):
     """Security Shield metrics, event totals, rate-limit blocks, and incident counts."""
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
     return get_security_stats()
 
 
@@ -1126,9 +744,6 @@ async def admin_security_events(
     limit: int = 100,
 ):
     """Filtered security event logs for administrators."""
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
     events = list_security_events(
         limit=limit,
         event_type=event_type,
@@ -1148,9 +763,6 @@ async def admin_security_incidents(
     limit: int = 50,
 ):
     """List security incidents with filtering by status and severity."""
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
     incidents = list_incidents(status=status, severity=severity, limit=limit)
     return {"incidents": incidents, "count": len(incidents)}
 
@@ -1158,21 +770,18 @@ async def admin_security_incidents(
 @app.post("/api/admin/security/incidents")
 async def admin_create_incident(req: IncidentCreateRequest, request: Request):
     """Manually file a security incident from the dashboard."""
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
     incident = create_incident(
         title=req.title,
         description=req.description,
         severity=req.severity,
         endpoint=req.endpoint,
-        actor=user["login"],
+        actor="anonymous",
         assigned_to="Security Incident Team",
     )
     record_security_event(
         event_type="incident.created",
         severity="medium",
-        user=user,
+        user=None,
         endpoint=req.endpoint,
         detail=f"Manual incident {incident['id']} opened: {req.title}",
         metadata={"incident_id": incident["id"]},
@@ -1183,16 +792,13 @@ async def admin_create_incident(req: IncidentCreateRequest, request: Request):
 @app.patch("/api/admin/security/incidents/{incident_id}")
 async def admin_update_incident(incident_id: str, req: IncidentUpdateRequest, request: Request):
     """Update incident status (new, investigating, contained, resolved, closed) and resolution notes."""
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
     try:
         updated = update_incident(
             incident_id=incident_id,
             status=req.status,
             resolution_notes=req.resolution_notes,
             assigned_to=req.assigned_to,
-            admin_user=user,
+            admin_user=None,
         )
         return {"status": "ok", "incident": updated}
     except KeyError as exc:
@@ -1200,9 +806,14 @@ async def admin_update_incident(incident_id: str, req: IncidentUpdateRequest, re
     except ValueError as exc:
         raise HTTPException(400, str(exc))
 
+@app.get("/api/audit")
+async def public_audit(limit: int = 100):
+    """Read the anonymous workspace audit trail without account authentication."""
+    return {"events": audit_list(limit)}
+
 @app.get("/api/health")
 async def health():
-    return {"status": "ok", "sarvam_configured": bool(current_sarvam_api_key()), "neo4j_connected": bool(driver), "auth_required": AUTH_REQUIRED, "oauth_configured": oauth_ready()}
+    return {"status": "ok", "sarvam_configured": bool(current_sarvam_api_key()), "neo4j_connected": bool(driver), "auth_required": False, "oauth_configured": False}
 
 @app.get("/api/demo")
 async def demo(request: Request):
@@ -1292,14 +903,6 @@ def _sentinel_repo_for_user(repo_id: str, request: Request) -> dict[str, Any]:
     graph = REPOS.get(repo_id)
     if not graph:
         raise HTTPException(404, "Repository not found. Scan it first.")
-    user = getattr(request.state, "user", None)
-    owner = REPO_OWNERS.get(repo_id)
-    if owner and owner.startswith("anon:"):
-        if user or owner != "anon:" + getattr(request.state, "anonymous_id", ""):
-            raise HTTPException(403, "Repository access denied.")
-    elif owner and owner != "anonymous":
-        if not user or owner.lower() != user["login"].lower():
-            raise HTTPException(403, "Repository access denied.")
     return graph
 
 
@@ -1378,9 +981,7 @@ Do not include secrets or reproduce redacted values."""
 async def sentinel_code_helper_commit(req: CodeHelperCommitRequest, request: Request):
     """Commit a user-approved reviewed replacement to a new GitHub branch."""
     graph = _sentinel_repo_for_user(req.repo_id, request)
-    user = getattr(request.state, "user", None)
-    if not user or not user.get("access_token"):
-        raise HTTPException(401, "Sign in with GitHub to commit changes.")
+    raise HTTPException(501, "GitHub write operations are unavailable in the anonymous workspace.")
     if REPO_OWNERS.get(req.repo_id, "").lower() != user["login"].lower():
         raise HTTPException(403, "Only the authenticated owner of this scanned workspace can commit.")
     if graph.get("metadata", {}).get("demo"):
@@ -2035,16 +1636,6 @@ async def sentinel_investigate(req: SentinelInvestigateRequest, request: Request
     if not graph:
         raise HTTPException(404, "Repository not found. Scan it first.")
 
-    # Access control verification
-    user = getattr(request.state, "user", None)
-    owner = REPO_OWNERS.get(req.repo_id)
-    if owner:
-        if owner.startswith("anon:"):
-            if user or owner != "anon:" + getattr(request.state, "anonymous_id", ""):
-                raise HTTPException(403, "Repository access denied.")
-        elif owner != "anonymous":
-            if not user or owner.lower() != user["login"].lower():
-                raise HTTPException(403, "Repository access denied.")
 
     stages = []
     t_start = time.time()
@@ -2420,76 +2011,6 @@ async def sentinel_overview(repo_id: str):
     }
 
 
-
-class DemoPlanRequest(BaseModel):
-    plan_id: str
-
-class SarvamKeyRequest(BaseModel):
-    api_key: str = Field(min_length=10, max_length=500)
-
-@app.get("/account")
-async def account_page():
-    return RedirectResponse("/")
-
-@app.get("/api/account/plans")
-async def account_plan_catalog():
-    return {"plans": PLANS, "billing_mode": "demo"}
-
-@app.get("/api/account/overview")
-async def account_overview(request: Request):
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in with GitHub to manage your account.")
-    return {"subscription": get_subscription(user["id"]), "plans": PLANS, "key": sarvam_key_status(user["id"])}
-
-@app.post("/api/account/subscription")
-async def account_change_subscription(req: DemoPlanRequest, request: Request):
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in with GitHub to change your subscription.")
-    try:
-        subscription = set_demo_plan(user["id"], req.plan_id)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc))
-    audit(user, "subscription.demo_plan_changed", req.plan_id, "Demo-only plan selection; no payment processed")
-    return {"subscription": subscription, "plans": PLANS, "key": sarvam_key_status(user["id"])}
-
-@app.post("/api/account/sarvam-key")
-async def account_save_sarvam_key(req: SarvamKeyRequest, request: Request):
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in with GitHub to save a personal Sarvam key.")
-    api_key = req.api_key.strip()
-    if not api_key or any(ch.isspace() for ch in api_key):
-        raise HTTPException(400, "Enter a valid Sarvam API key.")
-    try:
-        async with httpx.AsyncClient(timeout=20) as client:
-            response = await client.post(
-                f"{SARVAM_API_BASE}/chat/completions",
-                headers={"api-subscription-key": api_key, "Content-Type": "application/json"},
-                json={"model": SARVAM_MODEL, "messages": [{"role": "user", "content": "Reply OK."}], "max_tokens": 1, "temperature": 0}
-            )
-        if response.status_code in (401, 403):
-            raise HTTPException(400, "Sarvam rejected this API key. Check the key and try again.")
-        if response.status_code >= 400:
-            raise HTTPException(502, f"Sarvam key validation returned HTTP {response.status_code}.")
-    except httpx.RequestError:
-        raise HTTPException(502, "Could not reach Sarvam to validate the key. Please try again.")
-    try:
-        save_sarvam_key(user["id"], api_key)
-    except RuntimeError:
-        raise HTTPException(503, "Secure key storage is unavailable. Configure SESSION_SECRET with at least 32 characters, then retry.")
-    audit(user, "settings.sarvam_key_saved", "Sarvam AI", "Personal API key validated and encrypted")
-    return {"status": "saved", "message": "Sarvam key validated and encrypted successfully.", "key": sarvam_key_status(user["id"])}
-
-@app.delete("/api/account/sarvam-key")
-async def account_remove_sarvam_key(request: Request):
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in with GitHub to manage your personal Sarvam key.")
-    delete_sarvam_key(user["id"])
-    audit(user, "settings.sarvam_key_removed", "Sarvam AI", "Personal API key removed")
-    return {"status": "removed", "message": "Personal key removed. CODEWHY will use its configured server key, if available.", "key": sarvam_key_status(user["id"])}
 
 @app.get("/")
 async def index():

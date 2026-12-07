@@ -1,6 +1,6 @@
 # CODEWHY
 
-> **Public demo mode:** No Google or GitHub sign-in is required to open the workspace or analyze public GitHub repositories. Paste a public repository URL and explore it. Private repositories and GitHub write/commit actions are not available without GitHub authorization.
+ > **Public anonymous mode:** No sign-in, account, session, or user authentication is used. Paste a public GitHub repository URL and explore it. Private repositories and GitHub write/commit actions are not supported.
 
 **Understand your codebase. Discover why it is the way it is.**
 
@@ -8,7 +8,7 @@ CODEWHY is an AI engineering-intelligence and repository-security workspace. It 
 
 ## Product workflow
 
-1. Connect a GitHub repository. With AUTH_REQUIRED=false (the development default), public repositories can be scanned without login. With GitHub OAuth enabled, a signed-in developer can scan repositories they are authorised to access.
+1. Connect a public GitHub repository by URL. No login or account is required.
 2. Build the engineering graph. Source files, functions, classes, imports and approximate cross-file calls are represented as graph nodes and relationships. Neo4j stores the graph when configured.
 3. Investigate why. Ask CODEWHY or run the Autonomous Investigator. It retrieves likely source files, expands through imports and asks Sarvam to separate observed evidence from inference.
 4. Check security. Sentinel detects credential-like strings, risky code patterns and known vulnerabilities in supported exact-version dependency manifests/lockfiles using OSV.
@@ -19,7 +19,6 @@ CODEWHY is an AI engineering-intelligence and repository-security workspace. It 
 
 ### Repository intelligence
 - GitHub repository scanning and file explorer.
-- Signed-in GitHub repository browser for owned, collaborator and organisation repositories, including private repositories permitted by the user's OAuth grant.
 - Architecture graph for files, functions, classes, imports and approximate calls.
 - Per-file GitHub commit history ("WHY HISTORY"). Commit messages are historical clues, not proof of original intent.
 - Dependency impact analysis using reverse import relationships.
@@ -44,7 +43,7 @@ CODEWHY is an AI engineering-intelligence and repository-security workspace. It 
 - Returns issue explanations and a complete suggested replacement file. The replacement stays editable in the browser.
 - Shows an approximate diff before the developer explicitly confirms the commit.
 - Commits the reviewed replacement to a newly created `codewhy/*` branch, never directly to the default branch. The helper checks the live file against the scanned snapshot to avoid committing over concurrent changes, and provides a GitHub compare link to open a pull request.
-- Requires GitHub sign-in and write permission for the repository. Demo workspaces cannot be committed. The source file is not sent to the model when local secret redaction detects credential-like values; remove or rotate secrets before requesting an AI replacement.
+- GitHub write/commit integration is not available in anonymous mode. The source file is not sent to the model when local secret redaction detects credential-like values; remove or rotate secrets before requesting an AI replacement.
 - Suggested code is not automatically tested. Review it and run the project checks before opening or merging a pull request.
 
 ### AI investigation and change review
@@ -62,7 +61,7 @@ CODEWHY is an AI engineering-intelligence and repository-security workspace. It 
 - Graph: Neo4j Python driver; in-memory graph for the demo/fallback.
 - AI: Sarvam Chat Completions (sarvam-105b by default), Saaras v4 STT, Bulbul v4 Flash TTS.
 - Security intelligence: local static patterns plus OSV advisories.
-- Identity and persistence: Google and GitHub OAuth, encrypted server-side GitHub OAuth tokens, SQLite sessions/audit/investigation records.
+- Persistence: SQLite investigation records, security scan history and audit events. No user identity or login sessions.
 - Deployment: Docker and Docker Compose.
 
 ## Quick start
@@ -84,12 +83,12 @@ The FastAPI application is exported from `app/index.py`, which is a Vercel-suppo
 For a public-repository hackathon demo, configure these Project → Settings → Environment Variables:
 
 - `SARVAM_API_KEY`: enables live code explanations, investigations and voice features.
-- Authentication is disabled for the public demo; no OAuth credentials or session secret are needed to browse public repositories.
+- Authentication has been removed; no login credentials or session configuration are used.
 - `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`: optional; without them the graph uses the in-memory fallback.
 
 Redeploy after changing environment variables. Check `/api/health` after deployment to see which integrations are configured.
 
-**Vercel demo limitation:** Vercel's writable `/tmp` directory is used for SQLite, but it is temporary and local to an individual function instance. Repository snapshots and graph fallback are also held in process memory. This is acceptable for a single-instance demo flow, but scans, sessions and history are not durable across cold starts or multiple instances. Do not enable authenticated multi-user/private-repository use or treat this as production storage until shared persistent database and source storage are configured. For durable hackathon judging/demo data, use the Docker deployment with a persistent `./data` volume and a configured Neo4j instance.
+**Vercel demo limitation:** Vercel's writable `/tmp` directory is used for SQLite, but it is temporary and local to an individual function instance. Repository snapshots and graph fallback are also held in process memory. This is acceptable for a single-instance demo flow, but scans, history is not durable across cold starts or multiple instances. Do not treat this as production storage until shared persistent database and source storage are configured. For durable hackathon judging/demo data, use the Docker deployment with a persistent `./data` volume and a configured Neo4j instance.
 
 ### Local Python
 
@@ -114,29 +113,13 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 | NEO4J_USERNAME | For Neo4j | Usually neo4j |
 | NEO4J_PASSWORD | For Neo4j | Database password |
 | NEO4J_DATABASE | No | Defaults to neo4j |
-| GITHUB_OAUTH_CLIENT_ID | For sign-in | GitHub OAuth App client ID |
-| GITHUB_OAUTH_CLIENT_SECRET | For sign-in | GitHub OAuth App client secret |
-| GITHUB_OAUTH_REDIRECT_URI | For GitHub sign-in | Exact callback URL ending in /api/auth/callback |
-| GOOGLE_OAUTH_CLIENT_ID | For Google sign-in | OAuth 2.0 Web client ID |
-| GOOGLE_OAUTH_CLIENT_SECRET | For Google sign-in | OAuth 2.0 Web client secret |
-| GOOGLE_OAUTH_REDIRECT_URI | For Google sign-in | Exact callback URL ending in /api/auth/google/callback |
-| SESSION_SECRET | For OAuth | At least 32 random characters; also encrypts stored OAuth tokens |
-| AUTH_REQUIRED | Recommended true for internet deployment | Enforces sign-in, CSRF checks and repository ownership checks |
-| ADMIN_GITHUB_USERS | Optional | Comma-separated GitHub logins granted admin role |
-| REVIEWER_GITHUB_USERS | Optional | Comma-separated GitHub logins granted reviewer role |
 | DATABASE_PATH | No | Defaults to ./data/codewhy.sqlite3; Compose uses /data/codewhy.sqlite3 |
 | CORS_ORIGINS | No | Comma-separated allowed origins; leave empty for same-origin |
 | MAX_REPO_FILES | No | Maximum files per scan; defaults to 350 |
 
-Generate a session secret:
-
-~~~bash
-python -c "import secrets; print(secrets.token_urlsafe(48))"
-~~~
-
 ## Public access
 
-CODEWHY is configured as a public, no-login repository explorer. Visitors can scan and inspect public GitHub repositories by URL. Private repositories and GitHub write operations require GitHub authorization and are intentionally not part of this public flow.
+CODEWHY is an anonymous, no-login repository explorer. Visitors can scan and inspect public GitHub repositories by URL. Authentication and account management have been removed; private repositories and GitHub write operations are not supported.
 
 ## Sarvam integration
 
@@ -152,19 +135,18 @@ The browser never receives the Sarvam API key; voice requests are proxied throug
 
 The app persists repository, file, function and class nodes plus CONTAINS, DEFINES, IMPORTS and CALLS relationships. Node IDs are namespaced by repository workspace to prevent same-path files from different users/repositories colliding. A rescan removes the old file/function/class subgraph before writing the refreshed graph.
 
-If Neo4j is not configured, the demo uses an in-memory graph. The SQLite database stores user sessions, encrypted GitHub OAuth tokens, audit events and investigation records; source snapshots remain in application memory and must be rescanned after a process restart.
+If Neo4j is not configured, the demo uses an in-memory graph. The SQLite database stores audit events, security scan history and investigation records; source snapshots remain in application memory and must be rescanned after a process restart.
 
 ## API overview
 
 - GET /api/health — integration status.
-- GET /api/auth/status, GET /api/auth/github, GET /api/auth/callback, GET /api/auth/google, GET /api/auth/google/callback, POST /api/auth/logout — authentication; GET /api/github/repos — signed-in user's accessible repositories.
 - POST /api/repos/scan — scan a GitHub repository.
 - GET /api/repos/{repo_id}/graph, GET /api/repos/{repo_id}/file, GET /api/repos/{repo_id}/history — codebase exploration.
 - POST /api/repos/{repo_id}/impact — dependency impact.
 - POST /api/repos/{repo_id}/ask, POST /api/repos/{repo_id}/investigate — AI Q&A and autonomous investigation.
 - POST /api/repos/{repo_id}/security/scan and GET /api/repos/{repo_id}/security-history — Sentinel scan and finding timeline.
 - GET /api/sentinel/languages — Supported languages and Sarvam voice mappings.
-- GET /api/sentinel/repos — Repositories accessible to the logged-in user for Sentinel.
+- GET /api/sentinel/repos — Repositories currently loaded in the anonymous workspace.
 - POST /api/sentinel/understand-query — Multilingual security query parsing and technical identifier extraction.
 - POST /api/sentinel/investigate — Full graph-powered, evidence-backed security investigation.
 - GET /api/sentinel/history — Persisted Sentinel investigation logs.
@@ -189,11 +171,11 @@ GitHub Actions runs Python compilation, unit tests, frontend JavaScript syntax v
 
 ## Data handling and privacy
 
-- Repository contents are fetched from GitHub using the signed-in user's OAuth token. Unauthenticated mode can scan public repositories only.
+- Repository contents are fetched from GitHub's public API. Only public repositories can be scanned.
 - Ask Why and Autonomous Investigator send selected source excerpts and graph context to Sarvam AI. Credential-like values and PEM private-key blocks are redacted before AI requests and saved evidence. Voice recordings are sent to Sarvam speech-to-text. Use these features only where your organisation permits that processing.
 - Dependency package names and exact versions are sent to the public OSV API for advisory lookup.
 - Neo4j stores repository identifiers, file paths, symbol names and relationship edges; it does not store full source file bodies.
-- Investigation records in SQLite include the question, answer, evidence excerpts and file references. Security scan history stores finding snapshots and tracks newly detected, unchanged and resolved findings. OAuth tokens are encrypted at rest using a key derived from SESSION_SECRET. Protect the SQLite volume and Neo4j database as sensitive company data.
+- Investigation records in SQLite include the question, answer, evidence excerpts and file references. Security scan history stores finding snapshots and tracks newly detected, unchanged and resolved findings. Protect the SQLite volume and Neo4j database as sensitive company data.
 - The current build has no self-service investigation deletion or configurable retention policy. Add both before handling regulated or highly sensitive repositories.
 
 ## Important limitations and production checklist
@@ -207,10 +189,9 @@ CODEWHY is a hackathon-stage engineering assistant, not a certified security sca
 - Change simulation and PR review do not execute tests, run builds, merge PRs or apply patches.
 - Answer verification checks whether retrieved file paths are referenced; it does not mathematically validate every model claim.
 - Source snapshots are held in process memory; use one application worker unless you add shared persistent source storage and a distributed job/session design.
-- The current OAuth app requests broad repo scope for private repository access. Use a least-privilege GitHub App before enterprise deployment.
 - Before production rollout, add organisation allowlists/SSO, stronger tenant isolation, a GitHub App installation flow, persistent source/object storage, distributed rate limiting, observability, backup/restore, retention controls, and a formal security review.
 
-Never commit .env, OAuth secrets, API keys, private keys or repository source snapshots.
+Never commit .env, API keys, private keys or repository source snapshots.
 
 ## License
 
@@ -219,13 +200,13 @@ MIT
 
 ## Demo subscriptions and Sarvam BYOK
 
-CODEWHY includes an examiner-friendly subscription demonstration at `/account`.
+Legacy account and subscription pages are not part of the anonymous workspace.
 
 - **Free** — ₹0/month, 50 monthly AI requests, 2 repositories.
 - **Pro** — ₹499/month (illustrative), 1,000 monthly AI requests, 20 repositories.
 - **Business** — ₹1,999/month (illustrative), 5,000 monthly AI requests, 100 repositories.
 - Plan changes are simulated. This demo does **not** collect payments or create real invoices.
-- Successful CODEWHY Sarvam chat completions are counted in the signed-in user's monthly usage. Usage is informational in this demo; existing workspace operations are not blocked when a displayed allowance is reached.
+- AI usage metering and account-based plan management are not enabled in the anonymous workspace.
 
 ### Bring your own Sarvam AI key
 

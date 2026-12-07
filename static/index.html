@@ -68,10 +68,7 @@
 
 <section class="hero"><div><div class="eyebrow">Codebase intelligence, not guesswork</div><h1>Know your code.<br><span style="color:var(--lime)">Know the why.</span></h1><p>Map the moving parts, uncover hidden dependencies, and ask the questions your code never documented.</p></div><div class="actions"><button class="btn" id="demo-btn">↗ Load demo</button><button class="btn primary" onclick="document.getElementById('repo-url').focus()">＋ Connect repository</button></div></section>
 <section class="connect"><div class="spark">✳</div><div class="connect-copy"><strong>Bring a codebase into focus</strong><small>Connect a GitHub repository to map its architecture in seconds.</small></div><div class="connect-form"><input id="repo-url" placeholder="https://github.com/owner/repository"><button class="btn primary" id="scan-btn">Scan repo →</button></div></section>
-<section class="card" id="github-repos-card" style="display:none;margin-bottom:18px">
-  <div class="card-head"><h2>Your GitHub repositories</h2><small id="github-repo-count">LOADING</small><button class="btn" id="refresh-repos-btn" style="padding:6px 10px">Refresh</button></div>
-  <div id="github-repo-list" class="debt-list"><div class="empty">Sign in with GitHub to list repositories you can access.</div></div>
-</section>
+
 <section class="stats">
 <div class="stat"><label>Source files</label><strong id="s-files">—</strong><small>Across the repository</small></div><div class="stat"><label>Functions</label><strong id="s-functions">—</strong><small>Detected definitions</small></div><div class="stat"><label>Relationships</label><strong id="s-edges">—</strong><small>Imports + definitions + calls</small></div><div class="stat"><label>Debt signals</label><strong id="s-debt">—</strong><small>Heuristic findings</small></div>
 </section>
@@ -536,9 +533,9 @@
         <small style="display:block;color:var(--muted);font-size:11px;margin-top:2px">Source code in volatile memory only</small>
       </div>
       <div style="background:#0d131b;border:1px solid #1f2b38;border-radius:10px;padding:14px">
-        <label style="font:10px var(--mono);color:var(--muted);text-transform:uppercase;display:block;margin-bottom:4px">Token Cryptography</label>
-        <strong style="color:var(--amber);font-size:20px">AES-128 Fernet</strong>
-        <small style="display:block;color:var(--muted);font-size:11px;margin-top:2px">HMAC-SHA256 authenticated</small>
+        <label style="font:10px var(--mono);color:var(--muted);text-transform:uppercase;display:block;margin-bottom:4px">Secret Handling</label>
+        <strong style="color:var(--amber);font-size:20px">Server-side redaction</strong>
+        <small style="display:block;color:var(--muted);font-size:11px;margin-top:2px">Credential-like values masked before AI processing</small>
       </div>
       <div style="background:#0d131b;border:1px solid #1f2b38;border-radius:10px;padding:14px">
         <label style="font:10px var(--mono);color:var(--muted);text-transform:uppercase;display:block;margin-bottom:4px">Perimeter Defense</label>
@@ -556,19 +553,19 @@
         </div>
         <div style="background:#131c26;border-left:3px solid var(--cyan);border-radius:6px;padding:12px">
           <strong style="color:var(--cyan);font-size:12px;display:block">Layer 2: Application Firewall (CodeWhy Shield Middleware)</strong>
-          <p style="color:var(--muted);font-size:11px;margin:3px 0 0;line-height:1.5">Sliding-window persistent rate limits backed by SQLite (10 req/min for scans/AI, 15 req/min for auth, 120 req/min general), payload size caps (1MB JSON, 12MB audio), content-type validation, and path traversal / null-byte sanitization.</p>
+          <p style="color:var(--muted);font-size:11px;margin:3px 0 0;line-height:1.5">Sliding-window persistent rate limits backed by SQLite (10 req/min for scans/AI, 120 req/min general), payload size caps (1MB JSON, 12MB audio), content-type validation, and path traversal / null-byte sanitization.</p>
         </div>
         <div style="background:#131c26;border-left:3px solid var(--amber);border-radius:6px;padding:12px">
-          <strong style="color:var(--amber);font-size:12px;display:block">Layer 3: Identity & Access Control (GitHub OAuth 2.0 & Backend RBAC)</strong>
-          <p style="color:var(--muted);font-size:11px;margin:3px 0 0;line-height:1.5">Cryptographically unguessable state parameter with HttpOnly SameSite=Lax cookie preventing CSRF login attacks. Enforced server-side session and CSRF verification protecting sensitive APIs across all platform features.</p>
+          <strong style="color:var(--amber);font-size:12px;display:block">Layer 3: Anonymous Workspace Access (No Accounts)</strong>
+          <p style="color:var(--muted);font-size:11px;margin:3px 0 0;line-height:1.5">No user login, OAuth flow, account identity, or authenticated sessions. Public repository URLs are available directly in the workspace.</p>
         </div>
         <div style="background:#131c26;border-left:3px solid #b388ff;border-radius:6px;padding:12px">
           <strong style="color:#b388ff;font-size:12px;display:block">Layer 4: Data Protection & Credential Isolation</strong>
-          <p style="color:var(--muted);font-size:11px;margin:3px 0 0;line-height:1.5">Multi-tenant repository isolation ensuring no cross-account access. GitHub tokens stored encrypted via Fernet AES-128; automated preflight redaction masks 15+ secret types before storage or transmission to external models.</p>
+          <p style="color:var(--muted);font-size:11px;margin:3px 0 0;line-height:1.5">Anonymous repository workspaces with credential-like values redacted before storage or transmission to external models.</p>
         </div>
         <div style="background:#131c26;border-left:3px solid var(--lime);border-radius:6px;padding:12px">
           <strong style="color:var(--lime);font-size:12px;display:block">Layer 5: Graph Engine & Multilingual AI Services (Neo4j & Sarvam AI)</strong>
-          <p style="color:var(--muted);font-size:11px;margin:3px 0 0;line-height:1.5">Role-guarded knowledge graph relationship traversal with defensive attack path reconstruction. Secure TLS 1.3 backend communication to Sarvam AI with zero customer code used for model training.</p>
+          <p style="color:var(--muted);font-size:11px;margin:3px 0 0;line-height:1.5">Read-only knowledge graph relationship traversal with defensive attack path reconstruction. Secure TLS 1.3 backend communication to Sarvam AI with zero customer code used for model training.</p>
         </div>
       </div>
     </div>
@@ -633,11 +630,7 @@
       <div style="background:#0d131b;border:1px solid #1f2b38;border-radius:10px;padding:16px">
         <strong style="color:var(--lime);font-size:13px;display:block;margin-bottom:6px">1. Minimum GitHub Permissions Requested</strong>
         <p style="color:var(--muted);font-size:12px;line-height:1.6;margin:0">
-          CodeWhy requests only the minimum GitHub OAuth scopes necessary to function:
-          <code style="color:var(--cyan)">read:user</code> (for user identification),
-          <code style="color:var(--cyan)">user:email</code> (for account lookup), and
-          <code style="color:var(--cyan)">repo</code> (for inspecting repository file trees and pull request diffs).
-          We never request organization administrative, billing, or write permissions.
+          CODEWHY does not request GitHub OAuth scopes or connect to a GitHub account. It reads public repository data through GitHub's public API only.
         </p>
       </div>
       <div style="background:#0d131b;border:1px solid #1f2b38;border-radius:10px;padding:16px">
@@ -655,9 +648,9 @@
         </p>
       </div>
       <div style="background:#0d131b;border:1px solid #1f2b38;border-radius:10px;padding:16px">
-        <strong style="color:var(--lime);font-size:13px;display:block;margin-bottom:6px">4. User Disconnection & Immediate Data Purge</strong>
+        <strong style="color:var(--lime);font-size:13px;display:block;margin-bottom:6px">4. Anonymous Workspace Data Handling</strong>
         <p style="color:var(--muted);font-size:12px;line-height:1.6;margin:0">
-          Users have complete sovereignty over their data. Clicking "Disconnect GitHub Account" or invoking <code>POST /api/auth/disconnect</code> immediately wipes the encrypted GitHub token from the database and terminates all active sessions.
+          No user accounts, OAuth tokens, or authenticated sessions are created or stored. Investigation history and security scan records are stored locally by the application.
         </p>
       </div>
     </div>
@@ -797,7 +790,7 @@
         <strong style="color:var(--text);font-size:13px">Vercel Edge Firewall Integration</strong>
         <span class="sev" style="background:#133324;color:var(--lime);font-size:10px;padding:2px 8px">CONNECTED</span>
       </div>
-      <small style="color:var(--muted);font-size:11px;display:block;margin-top:2px">DDoS Protection Active · Custom WAF rate-limiting rules active on /api/auth/* and /api/repos/scan</small>
+      <small style="color:var(--muted);font-size:11px;display:block;margin-top:2px">DDoS Protection Active · Custom WAF rate-limiting rules active on repository and AI endpoints</small>
     </div>
     <div style="display:flex;gap:8px">
       <a href="https://vercel.com/dashboard" target="_blank" class="btn" style="text-decoration:none;font-size:11px;padding:6px 12px">Open Vercel WAF Dashboard ↗</a>
@@ -993,85 +986,17 @@
 <p class="footnote">CODEWHY uses static source analysis. Dependency maps are best-effort and may not capture dynamic imports, reflection, runtime wiring, or external services. AI answers cite retrieved files and explicitly distinguish evidence from inference.</p>
 </main></div>
 
-<div class="modal" id="repos-modal">
-  <div class="modal-box" style="max-width:680px">
-    <div class="modal-top">
-      <div>
-        <strong style="font-size:14px;color:var(--lime)">Authorized GitHub Repositories</strong>
-        <small style="display:block;color:var(--muted);font-size:11px">Select a repository from your GitHub account to scan and analyze.</small>
-      </div>
-      <button id="repos-modal-close" style="background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer">×</button>
-    </div>
-    <div style="margin-bottom:14px">
-      <input id="repos-filter-input" placeholder="Filter repositories by name…" style="width:100%;padding:9px 12px;background:#0d1219;border:1px solid #303a48;border-radius:8px;color:var(--text)">
-    </div>
-    <div id="repos-list" style="max-height:360px;overflow-y:auto;display:grid;gap:8px">
-      <div class="empty">Loading authorized repositories from GitHub…</div>
-    </div>
-  </div>
-</div>
-
-<div class="modal" id="user-modal">
-  <div class="modal-box" style="max-width:440px">
-    <div class="modal-top">
-      <strong style="font-size:14px">GitHub Account & Profile</strong>
-      <button id="user-modal-close" style="background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer">×</button>
-    </div>
-    <div style="display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)">
-      <img id="user-modal-avatar" style="width:52px;height:52px;border-radius:50%;background:#263b37;object-fit:cover" src="">
-      <div>
-        <strong id="user-modal-name" style="font-size:14px;display:block"></strong>
-        <span id="user-modal-login" style="font:11px var(--mono);color:var(--muted)"></span>
-        <div style="margin-top:4px"><span class="sev" style="background:#1d2936;color:var(--cyan)">TEAM MEMBER</span></div>
-      </div>
-    </div>
-    <div style="padding:14px 0;font-size:12px;color:var(--muted);line-height:1.7">
-      <strong>Connection Status:</strong> <span style="color:var(--lime)">🟢 Connected via GitHub OAuth</span><br>
-      <small>Access token stored encrypted on server. Scoped to authorized repositories.</small>
-    </div>
-    <div style="display:grid;gap:8px;margin-top:10px">
-      <button class="btn primary" id="user-modal-browse-repos">📁 Browse My Repositories</button>
-      <button class="btn" id="user-modal-disconnect" style="border-color:#5c2b2b;color:#ff7878">🔌 Disconnect GitHub Account</button>
-      <button class="btn" id="user-modal-signout">🚪 Sign Out</button>
-    </div>
-  </div>
-</div>
-
 <div class="modal" id="file-modal"><div class="modal-box"><div class="modal-top"><strong id="modal-title">Source file</strong><button id="modal-close">×</button></div><div id="file-insights" style="margin-bottom:14px;color:#9eabba;font-size:11px;line-height:1.7"></div><pre class="code" id="modal-code"></pre></div></div>
 <div class="modal" id="sentinel-fix-modal" style="display:none"><div class="modal-box" style="max-width:760px;border-color:#1e4330;background:#0b1117"><div class="modal-top"><strong id="sentinel-fix-modal-title" style="color:var(--lime);display:flex;align-items:center;gap:8px"><span>🛡️</span> Sarvam AI Verified Corrected Code</strong><button id="sentinel-fix-modal-close">×</button></div><div id="sentinel-fix-modal-body" style="line-height:1.6;font-size:12px;max-height:75vh;overflow-y:auto;padding-right:4px"></div></div></div>
 <div class="toast" id="toast"></div>
 <script>
-const state={id:null,repo:null,debt:[],graph:null,csrf:"",role:"",authenticated:false,recording:false,recorder:null,chunks:[],sentinel:{recording:false,recorder:null,chunks:[],currentInvestigation:null,audio:null}};
+const state={id:null,repo:null,debt:[],graph:null,recording:false,recorder:null,chunks:[],sentinel:{recording:false,recorder:null,chunks:[],currentInvestigation:null,audio:null}};
 const $=id=>document.getElementById(id);
-async function api(url,opts={}){const headers=Object.assign({'Content-Type':'application/json'},opts.headers||{});if(state.csrf)headers['X-CSRF-Token']=state.csrf;if(opts.body instanceof FormData)delete headers['Content-Type'];const r=await fetch(url,{...opts,headers});const d=await r.json().catch(()=>({detail:'Unexpected server response'}));if(!r.ok)throw new Error(d.detail||'Request failed');return d}
+async function api(url,opts={}){const headers=Object.assign({'Content-Type':'application/json'},opts.headers||{});if(opts.body instanceof FormData)delete headers['Content-Type'];const r=await fetch(url,{...opts,headers});const d=await r.json().catch(()=>({detail:'Unexpected server response'}));if(!r.ok)throw new Error(d.detail||'Request failed');return d}
 function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',3200)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function setLoading(el,on){el.classList.toggle('loading',on)}
 async function loadDemo(){try{const d=await api('/api/demo');render(d);$('mode-pill').textContent='DEMO WORKSPACE';toast('Demo codebase loaded')}catch(e){toast(e.message)}}
-async function loadGitHubRepos(){
-  const card=$('github-repos-card');if(!card)return;
-  const currentCrumb=document.querySelector('.crumb span')?.textContent;
-  card.style.display=(currentCrumb==='OVERVIEW'||!currentCrumb)?'block':'none';
-  if(!state.authenticated || !state.currentUser?.has_token){
-    $('github-repo-count').textContent='CONNECT GITHUB';
-    const action=state.authenticated?'Connect GitHub to this Google account':'Sign in with GitHub to list and analyze your repositories.';
-    $('github-repo-list').innerHTML='<div class="empty" style="text-align:center;padding:16px"><p style="margin:0 0 10px;color:var(--muted)">'+action+'</p><a class="btn primary" href="/api/auth/github" style="display:inline-block;text-decoration:none;padding:7px 13px">Connect GitHub →</a></div>';
-    return;
-  }
-  $('github-repo-count').textContent='LOADING';
-  $('github-repo-list').innerHTML='<div class="empty">Fetching repositories from GitHub…</div>';
-  try{
-    const data=await api('/api/github/repos');
-    const repos=data.repositories||[];
-    $('github-repo-count').textContent=repos.length+' AVAILABLE';
-    $('github-repo-list').innerHTML=repos.map(repo=>{
-      const name=esc(repo.full_name),description=esc(repo.description||'No description');
-      const visibility=repo.private?'PRIVATE':'PUBLIC';
-      return '<div class="debt-item" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div style="min-width:220px;flex:1"><div class="debt-top"><strong>'+name+'</strong><span class="sev '+(repo.private?'high':'low')+'">'+visibility+'</span></div><p>'+description+'</p><small>'+esc(repo.default_branch||'main')+' · '+(repo.language?esc(repo.language)+' · ':'')+(repo.stargazers_count||0)+' stars · '+esc(repo.permissions?.push?'write access':'read access')+'</small></div><button class="btn primary repo-scan-btn" data-repo="'+name+'" style="padding:7px 11px">Analyse repository →</button></div>';
-    }).join('')||'<div class="empty">No repositories found for this GitHub account.</div>';
-    document.querySelectorAll('.repo-scan-btn').forEach(button=>button.addEventListener('click',()=>scanRepository(button.dataset.repo,button)));
-  }catch(error){$('github-repo-count').textContent='UNAVAILABLE';$('github-repo-list').innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
-}
 async function scanRepository(fullName,button){
   const prior=button.textContent;button.disabled=true;button.textContent='Scanning…';
   try{const result=await api('/api/repos/scan',{method:'POST',body:JSON.stringify({url:fullName})});render(result);$('mode-pill').textContent='CONNECTED · '+fullName.toUpperCase();$('repo-url').value='https://github.com/'+fullName;toast('Repository analysed successfully');window.scrollTo({top:0,behavior:'smooth'});}
@@ -1145,12 +1070,12 @@ async function investigate(){if(!state.id)return toast('Load or scan a repositor
 async function reviewPR(){if(!state.id)return toast('Load or scan the repository first');const url=$('pr-url').value.trim();if(!url)return toast('Paste a GitHub pull request URL');const b=$('pr-btn');setLoading(b,true);b.textContent='Reviewing…';$('pr-result').textContent='Fetching pull request patches and checking dependency impact…';try{const d=await api('/api/repos/'+encodeURIComponent(state.id)+'/pull-request/review',{method:'POST',body:JSON.stringify({url})});$('pr-result').innerHTML='<div class="result-panel"><h3>Reviewer assessment</h3><p>'+esc(d.review).replace(/\n/g,'<br>')+'</p><div class="result-meta">'+d.files.length+' changed files · '+d.security_findings.length+' static security signals · '+esc(d.provider)+'</div></div><div class="result-panel"><h3>Changed files</h3>'+d.files.map(x=>'<button class="evidence-file" data-path="'+esc(x.path)+'">'+esc(x.status)+' · '+esc(x.path)+' · +'+x.additions+' / -'+x.deletions+'</button>').join('')+'</div><p class="muted-note">'+d.limitations.map(esc).join(' · ')+'</p>';wireEvidenceLinks()}catch(e){$('pr-result').textContent=e.message}finally{setLoading(b,false);b.textContent='Review PR →'}}
 async function simulateChange(){if(!state.id)return toast('Load or scan the repository first');const description=$('change-description').value.trim(),diff=$('change-diff').value;if(description.length<5||diff.length<5)return toast('Add a description and a unified diff');const b=$('change-btn');setLoading(b,true);b.textContent='Simulating…';$('change-result').textContent='Analysing changed paths, dependencies and risky patterns…';try{const d=await api('/api/repos/'+encodeURIComponent(state.id)+'/change-simulate',{method:'POST',body:JSON.stringify({description,diff})});$('change-result').innerHTML='<div class="result-panel"><h3>Preflight assessment</h3><p>'+esc(d.answer).replace(/\n/g,'<br>')+'</p><div class="result-meta">'+d.changed_paths.length+' changed paths · '+d.security_findings.length+' security pattern matches</div></div><div class="result-panel"><h3>Potentially affected modules</h3><p>'+esc(d.impact.map(x=>x.path+': '+x.count+' dependent files').join(' · ')||'No matching existing changed paths were found in the scanned snapshot.')+'</p></div><p class="muted-note">'+esc(d.disclaimer)+'</p>'}catch(e){$('change-result').textContent=e.message}finally{setLoading(b,false);b.textContent='Simulate change →'}}
 async function loadHistory(){if(!state.id)return;try{const d=await api('/api/repos/'+encodeURIComponent(state.id)+'/investigations');$('history-list').innerHTML=(d.items||[]).map(x=>'<div class="history-record"><strong>'+esc(x.question)+'</strong><p>'+esc(x.answer).slice(0,300)+'…</p><small>'+new Date(x.created_at*1000).toLocaleString()+' · '+esc(x.verification?.status||'saved')+'</small></div>').join('')||'<div class="empty">No investigations saved yet. Start one to build the project knowledge trail.</div>'}catch(e){$('history-list').textContent=e.message}}
-async function loadAudit(){try{const d=await api('/api/admin/audit');$('audit-list').innerHTML='<h3>Administrative audit events</h3>'+d.events.map(x=>'<div class="history-record"><strong>'+esc(x.action)+'</strong><p>'+esc(x.login)+' · '+esc(x.resource)+' · '+esc(x.detail)+'</p><small>'+new Date(x.created_at*1000).toLocaleString()+'</small></div>').join('')}catch(e){$('audit-list').textContent=e.message}}
+async function loadAudit(){try{const d=await api('/api/audit');$('audit-list').innerHTML='<h3>Administrative audit events</h3>'+d.events.map(x=>'<div class="history-record"><strong>'+esc(x.action)+'</strong><p>'+esc(x.login)+' · '+esc(x.resource)+' · '+esc(x.detail)+'</p><small>'+new Date(x.created_at*1000).toLocaleString()+'</small></div>').join('')}catch(e){$('audit-list').textContent=e.message}}
 async function exportReport(){if(!state.id)return toast('Load or scan the repository first');try{const d=await api('/api/repos/'+encodeURIComponent(state.id)+'/reports');d.generated_for='CODEWHY';const blob=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='codewhy-report.json';a.click();URL.revokeObjectURL(url);toast('Report exported')}catch(e){toast(e.message)}}
 async function toggleRecording(){if(state.recording){state.recorder.stop();return}if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast('Microphone recording is not supported in this browser');try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});const recorder=new MediaRecorder(stream);state.recorder=recorder;state.chunks=[];state.recStartTime=Date.now();recorder.ondataavailable=e=>{if(e.data.size)state.chunks.push(e.data)};recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());state.recording=false;$('record-btn').textContent='● Record question';const duration=Date.now()-(state.recStartTime||0);if(duration<1000){$('voice-status').textContent='Recording was too short (under 1s). Please speak for at least 1-2 seconds.';return}$('voice-status').textContent='Transcribing with Saaras v4…';try{const blob=new Blob(state.chunks,{type:'audio/webm'});if(!blob.size)throw new Error('No audio was recorded');const form=new FormData();form.append('file',blob,'recording.webm');form.append('mode','codemix');const d=await api('/api/voice/transcribe',{method:'POST',body:form});$('question').value=d.transcript;$('voice-status').textContent='Transcript ready · '+(d.language_code||'language detected');$('question').focus()}catch(e){$('voice-status').textContent=e.message}};recorder.start(250);state.recording=true;$('record-btn').textContent='■ Stop recording';$('voice-status').textContent='Recording… speak clearly (stop within 30 seconds)';setTimeout(()=>{if(state.recording)recorder.stop()},25000)}catch(e){toast('Microphone access failed: '+e.message)}}
 async function speakAnswer(){const text=$('answer').innerText.trim();if(!text)return toast('Ask a question before requesting a spoken answer');try{$('voice-status').textContent='Generating spoken answer…';const d=await api('/api/voice/speak',{method:'POST',body:JSON.stringify({text:text.slice(0,2400),language_code:$('speech-language').value})});const audio=new Audio('data:'+d.mime_type+';base64,'+d.audio_base64);await audio.play();$('voice-status').textContent='Playing Sarvam voice response · '+d.language_code}catch(e){$('voice-status').textContent=e.message}}
 
-$('refresh-repos-btn')?.addEventListener('click',loadGitHubRepos);$('sentinel-code-review-btn')?.addEventListener('click',runSentinelCodeReview);$('sentinel-code-refresh-btn')?.addEventListener('click',refreshSentinelCodeFiles);$('sentinel-code-replacement')?.addEventListener('input',renderSentinelCodeDiff);$('sentinel-code-confirm')?.addEventListener('change',e=>{$('sentinel-code-commit-btn').disabled=!e.target.checked});$('sentinel-code-commit-btn')?.addEventListener('click',commitSentinelCodeFix);$('sentinel-repo-select')?.addEventListener('change',()=>{refreshSentinelCodeFiles();$('sentinel-code-review').style.display='none';sentinelCodeHelperResult=null});$('repo-nav').addEventListener('click',()=>{$('repo-url').scrollIntoView({behavior:'smooth',block:'center'});$('repo-url').focus()});$('scan-btn').addEventListener('click',scan);$('security-btn').addEventListener('click',runSecurity);$('security-history-btn').addEventListener('click',loadSecurityHistory);$('investigate-btn').addEventListener('click',investigate);$('pr-btn').addEventListener('click',reviewPR);$('change-btn').addEventListener('click',simulateChange);$('history-btn').addEventListener('click',loadHistory);$('audit-btn').addEventListener('click',loadAudit);$('report-btn').addEventListener('click',exportReport);$('record-btn').addEventListener('click',toggleRecording);$('speak-btn').addEventListener('click',speakAnswer);$('ask-btn').addEventListener('click',ask);$('question').addEventListener('keydown',e=>{if(e.key==='Enter')ask()});$('repo-url').addEventListener('keydown',e=>{if(e.key==='Enter')scan()});$('demo-btn').addEventListener('click',loadDemo);$('modal-close').addEventListener('click',()=>$('file-modal').classList.remove('open'));$('file-modal').addEventListener('click',e=>{if(e.target===$('file-modal'))$('file-modal').classList.remove('open')});
+$('sentinel-code-review-btn')?.addEventListener('click',runSentinelCodeReview);$('sentinel-code-refresh-btn')?.addEventListener('click',refreshSentinelCodeFiles);$('sentinel-code-replacement')?.addEventListener('input',renderSentinelCodeDiff);$('sentinel-code-confirm')?.addEventListener('change',e=>{$('sentinel-code-commit-btn').disabled=!e.target.checked});$('sentinel-code-commit-btn')?.addEventListener('click',commitSentinelCodeFix);$('sentinel-repo-select')?.addEventListener('change',()=>{refreshSentinelCodeFiles();$('sentinel-code-review').style.display='none';sentinelCodeHelperResult=null});$('repo-nav').addEventListener('click',()=>{$('repo-url').scrollIntoView({behavior:'smooth',block:'center'});$('repo-url').focus()});$('scan-btn').addEventListener('click',scan);$('security-btn').addEventListener('click',runSecurity);$('security-history-btn').addEventListener('click',loadSecurityHistory);$('investigate-btn').addEventListener('click',investigate);$('pr-btn').addEventListener('click',reviewPR);$('change-btn').addEventListener('click',simulateChange);$('history-btn').addEventListener('click',loadHistory);$('audit-btn').addEventListener('click',loadAudit);$('report-btn').addEventListener('click',exportReport);$('record-btn').addEventListener('click',toggleRecording);$('speak-btn').addEventListener('click',speakAnswer);$('ask-btn').addEventListener('click',ask);$('question').addEventListener('keydown',e=>{if(e.key==='Enter')ask()});$('repo-url').addEventListener('keydown',e=>{if(e.key==='Enter')scan()});$('demo-btn').addEventListener('click',loadDemo);$('modal-close').addEventListener('click',()=>$('file-modal').classList.remove('open'));$('file-modal').addEventListener('click',e=>{if(e.target===$('file-modal'))$('file-modal').classList.remove('open')});
 
 /* ==================== CODEWHY SENTINEL ENGINE ==================== */
 
@@ -1192,7 +1117,7 @@ async function runSentinelCodeReview(){
   if(repoOption?.textContent.toLowerCase().includes('demo'))return toast('Load a real GitHub repository to use AI Code Helper');
   if(!repoId)return toast('Scan a repository first');
   if(!path)return toast('Choose a source file');
-  if(!state.authenticated)return toast('Sign in with GitHub before requesting an AI code replacement');
+  
   const b=$('sentinel-code-review-btn');
   setLoading(b,true);b.textContent='Reviewing…';
   $('sentinel-code-status').textContent='Checking syntax and security signals, then requesting an AI code review…';
@@ -1220,7 +1145,7 @@ async function runSentinelCodeReview(){
 }
 async function commitSentinelCodeFix(){
   if(!sentinelCodeHelperResult)return;
-  if(!state.authenticated)return toast('Sign in with GitHub before committing');
+  return toast('GitHub write operations are unavailable in the anonymous workspace.');
   if(!$('sentinel-code-confirm').checked)return toast('Review the diff and confirm before committing');
   const content=$('sentinel-code-replacement').value;
   if(!content.trim())return toast('Replacement code cannot be empty');
@@ -2175,8 +2100,6 @@ function escapeHtml(s){if(s==null)return'';return String(s).replace(/&/g,'&amp;'
     });
     const reposCard=$('github-repos-card');
     if(reposCard) reposCard.style.display=(name==='overview')?'block':'none';
-    const myReposBtn=$('my-repos-btn');
-    if(myReposBtn) myReposBtn.style.display=(name==='overview')?'inline-block':'none';
     if(name==='graph'&&layout){layout.style.display='grid';layout.style.gridTemplateColumns='minmax(0,1fr) minmax(260px,.65fr)';if(rightcol)rightcol.style.display='grid';if(debtCard)debtCard.style.display='none';if(filesCard)filesCard.style.display='';}
     if(name==='debt'&&layout){layout.style.display='grid';layout.style.gridTemplateColumns='minmax(0,1fr)';if(rightcol)rightcol.style.display='grid';if(debtCard)debtCard.style.display='';if(filesCard)filesCard.style.display='none';}
     nav.forEach(button=>{const active=button.dataset.tab===name;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});
@@ -2191,7 +2114,6 @@ function escapeHtml(s){if(s==null)return'';return String(s).replace(/&/g,'&amp;'
       pr:'PR RISK REVIEWER',
       change:'CHANGE SIMULATOR',
       history:'HISTORY & REPORTS',
-      users:'ROLE-BASED ACCESS CONTROL · USER MANAGEMENT',
       trust:'SECURITY & TRUST CENTER · SOC 2 READINESS',
       shield:'SECURITY SHIELD · THREAT DEFENSE & INCIDENTS'
     };
@@ -2208,7 +2130,6 @@ function escapeHtml(s){if(s==null)return'';return String(s).replace(/&/g,'&amp;'
     }
     if(name==='ask')$('question')?.focus();
     if(name==='history')loadHistory();
-    if(name==='users')loadAdminUsers();
     if(name==='trust')loadTrustCenter();
     if(name==='shield')loadSecurityShield();
     if(name==='pr'){
@@ -2226,180 +2147,6 @@ function escapeHtml(s){if(s==null)return'';return String(s).replace(/&/g,'&amp;'
   const repoNav=$('repo-nav');if(repoNav)repoNav.addEventListener('click',()=>{activate('overview');setTimeout(()=>$('repo-url')?.focus(),150)});
   activate('overview');
 })();
-
-async function loadAdminUsers(){
-  const tbody=$('users-tbody');
-  if(!tbody)return;
-  tbody.innerHTML='<tr><td colspan="6" class="empty">Loading registered users…</td></tr>';
-  try{
-    const data=await api('/api/admin/users');
-    const users=data.users||[];
-    if(!users.length){
-      tbody.innerHTML='<tr><td colspan="6" class="empty">No registered users found.</td></tr>';
-      return;
-    }
-    tbody.innerHTML=users.map(u=>{
-      const isSelf=state.currentUser&&state.currentUser.id===u.id;
-      const statusColor=u.status==='active'?'var(--lime)':'#ff6b6b';
-      const roleColor=u.role==='admin'?'var(--cyan)':(u.role==='reviewer'?'var(--amber)':'var(--lime)');
-      const avatarSrc=u.avatar_url||'';
-      return `
-        <tr style="border-bottom:1px solid #1a2430">
-          <td style="padding:10px 12px">
-            <div style="display:flex;align-items:center;gap:10px">
-              ${avatarSrc?`<img src="${avatarSrc}" style="width:28px;height:28px;border-radius:50%;object-fit:cover">`:`<div style="width:28px;height:28px;border-radius:50%;background:#1d2936;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--lime)">${(u.login||'U').slice(0,1).toUpperCase()}</div>`}
-              <div>
-                <strong style="color:var(--text);font-size:12px">${escapeHtml(u.name||u.login||'User')}</strong>
-                ${isSelf?'<span class="pill" style="font-size:9px;padding:1px 5px;margin-left:4px;color:var(--cyan);border-color:#1c3942">YOU</span>':''}
-                <div style="font-size:10px;color:var(--muted);font-family:var(--mono)">${escapeHtml(u.email||'@'+u.login)}</div>
-              </div>
-            </div>
-          </td>
-          <td style="padding:10px 12px;font-family:var(--mono);color:var(--muted)">#${u.id}</td>
-          <td style="padding:10px 12px">
-            <select class="user-role-select" data-id="${u.id}" ${isSelf?'disabled title="You cannot change your own role"':''} style="background:#0e141c;border:1px solid #2d3b4d;color:${roleColor};border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700">
-              <option value="developer" ${u.role==='developer'?'selected':''}>DEVELOPER</option>
-              <option value="reviewer" ${u.role==='reviewer'?'selected':''}>REVIEWER</option>
-              <option value="admin" ${u.role==='admin'?'selected':''}>ADMIN</option>
-            </select>
-          </td>
-          <td style="padding:10px 12px">
-            <span class="sev" style="font-size:10px;padding:2px 8px;border-radius:12px;border:1px solid ${statusColor};color:${statusColor}">${u.status.toUpperCase()}</span>
-          </td>
-          <td style="padding:10px 12px;color:var(--muted);font-size:11px">${u.created_at?new Date(u.created_at).toLocaleDateString():'—'}</td>
-          <td style="padding:10px 12px">
-            <button class="btn user-status-btn" data-id="${u.id}" data-status="${u.status}" ${isSelf?'disabled title="You cannot suspend yourself"':''} style="padding:4px 8px;font-size:10px;${u.status==='active'?'border-color:#5c2b2b;color:#ff7878':'border-color:#2a543e;color:var(--lime)'}">
-              ${u.status==='active'?'Suspend':'Activate'}
-            </button>
-          </td>
-        </tr>
-      `;
-    }).join('');
-
-    tbody.querySelectorAll('.user-role-select').forEach(sel=>{
-      sel.addEventListener('change',async(e)=>{
-        const userId=parseInt(e.target.dataset.id,10);
-        const newRole=e.target.value;
-        try{
-          await api(`/api/admin/users/${userId}/role`,{
-            method:'PATCH',
-            body:JSON.stringify({role:newRole})
-          });
-          toast(`Updated role for user #${userId} to ${newRole}`);
-          loadAdminUsers();
-        }catch(err){
-          toast(err.message||'Failed to update user role');
-          loadAdminUsers();
-        }
-      });
-    });
-
-    tbody.querySelectorAll('.user-status-btn').forEach(btn=>{
-      btn.addEventListener('click',async(e)=>{
-        const userId=parseInt(e.target.dataset.id,10);
-        const curStatus=e.target.dataset.status;
-        const newStatus=curStatus==='active'?'suspended':'active';
-        if(curStatus==='active'&&!confirm(`Are you sure you want to suspend user #${userId}?`))return;
-        try{
-          await api(`/api/admin/users/${userId}/status`,{
-            method:'PATCH',
-            body:JSON.stringify({status:newStatus})
-          });
-          toast(`User #${userId} status set to ${newStatus}`);
-          loadAdminUsers();
-        }catch(err){
-          toast(err.message||'Failed to update user status');
-          loadAdminUsers();
-        }
-      });
-    });
-  }catch(err){
-    tbody.innerHTML=`<tr><td colspan="6" class="empty" style="color:#ff6b6b">Failed to load users: ${escapeHtml(err.message)}</td></tr>`;
-  }
-}
-
-let authorizedReposCache=null;
-async function openAuthorizedReposModal(){
-  const modal=$('repos-modal');
-  if(!modal)return;
-  modal.style.display='flex';
-  const list=$('repos-list');
-  if(!state.authenticated || !state.currentUser?.has_token){
-    list.innerHTML=`<div class="empty" style="padding:24px 16px;text-align:center"><div style="font-size:26px;margin-bottom:8px">📁</div><strong style="color:var(--text);font-size:14px;display:block;margin-bottom:6px">Connect your GitHub Account</strong><p style="color:var(--muted);font-size:12px;margin:0 0 14px">Authorize GitHub to view, select, and analyze your repositories. This will link GitHub to your signed-in Google account.</p><a class="btn primary" href="/api/auth/github" style="display:inline-block;text-decoration:none;padding:8px 14px;font-size:12px">Connect GitHub →</a></div>`;
-    return;
-  }
-  list.innerHTML='<div class="empty">Loading authorized repositories from GitHub…</div>';
-  try{
-    const data=await api('/api/auth/repositories');
-    authorizedReposCache=data.repositories||[];
-    renderAuthorizedReposList(authorizedReposCache);
-  }catch(err){
-    list.innerHTML=`<div class="empty" style="color:#ff6b6b">Could not load repositories: ${escapeHtml(err.message)}<br><small style="color:var(--muted)">Ensure GitHub OAuth authorization is active.</small></div>`;
-  }
-}
-
-function renderAuthorizedReposList(repos){
-  const list=$('repos-list');
-  if(!list)return;
-  const filter=($('repos-filter-input')?.value||'').toLowerCase().trim();
-  const filtered=repos.filter(r=>(r.name||'').toLowerCase().includes(filter)||(r.full_name||'').toLowerCase().includes(filter));
-  if(!filtered.length){
-    list.innerHTML='<div class="empty">No matching repositories found.</div>';
-    return;
-  }
-  list.innerHTML=filtered.map(r=>`
-    <div style="background:#0d1219;border:1px solid #1f2b38;border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:12px">
-      <div style="overflow:hidden">
-        <div style="display:flex;align-items:center;gap:6px">
-          <strong style="color:var(--lime);font-size:13px">${escapeHtml(r.full_name||r.name)}</strong>
-          ${r.private?'<span class="pill" style="font-size:9px;padding:1px 6px;color:var(--amber);border-color:#4a3b1a">PRIVATE</span>':'<span class="pill" style="font-size:9px;padding:1px 6px;color:var(--muted)">PUBLIC</span>'}
-          ${r.default_branch?`<span style="font-size:10px;color:var(--muted);font-family:var(--mono)">⎇ ${escapeHtml(r.default_branch)}</span>`:''}
-        </div>
-        ${r.description?`<p style="color:var(--muted);font-size:11px;margin:3px 0 0;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:440px">${escapeHtml(r.description)}</p>`:''}
-      </div>
-      <button class="btn primary select-repo-btn" data-url="${escapeHtml(r.html_url||'')}" style="padding:6px 12px;font-size:11px;flex-shrink:0">Select →</button>
-    </div>
-  `).join('');
-
-  list.querySelectorAll('.select-repo-btn').forEach(btn=>{
-    btn.addEventListener('click',()=>{
-      const url=btn.dataset.url;
-      if(url){
-        $('repo-url').value=url;
-        $('repos-modal').style.display='none';
-        $('repo-url').focus();
-        toast('Selected repository: '+url);
-      }
-    });
-  });
-}
-
-function openUserProfileModal(user,auth){
-  const modal=$('user-modal');
-  if(!modal)return;
-  $('user-modal-name').textContent=user.name||user.login||'GitHub User';
-  $('user-modal-login').textContent='@'+(user.login||'user');
-  const avatarImg=$('user-modal-avatar');
-  if(avatarImg){
-    if(user.avatar_url){
-      avatarImg.src=user.avatar_url;
-      avatarImg.style.display='block';
-    }else{
-      avatarImg.style.display='none';
-    }
-  }
-  modal.style.display='flex';
-}
-
-async function disconnectGitHub(){
-  if(!confirm('Are you sure you want to disconnect your GitHub account?\n\nThis will remove your encrypted tokens and end your active session.'))return;
-  try{
-    await api('/api/auth/disconnect',{method:'POST'});
-    location.href='/?auth_success=Disconnected+GitHub+account+successfully';
-  }catch(err){
-    toast(err.message||'Failed to disconnect account');
-  }
-}
 
 // Security & Trust Center Logic
 let trustCenterCache=null;
@@ -2773,7 +2520,7 @@ async function loadSecurityShield(){
     await loadSecurityIncidents();
     await loadSecurityEvents();
   }catch(err){
-    if(err.message.includes('Sign in') || err.message.includes('401')){
+    if(false){
       if($('sh-status'))$('sh-status').textContent='ACTIVE (Edge + App)';
       if($('sh-events-24h'))$('sh-events-24h').textContent='0';
       if($('sh-blocked-24h'))$('sh-blocked-24h').textContent='0';
@@ -2781,9 +2528,9 @@ async function loadSecurityShield(){
       if($('sh-auth-failures-24h'))$('sh-auth-failures-24h').textContent='0';
       if($('sh-open-incidents'))$('sh-open-incidents').textContent='0';
       const incTbody=$('incidents-tbody');
-      if(incTbody)incTbody.innerHTML='<tr><td colspan="6" class="empty" style="color:var(--amber)">Sign in with GitHub to triage security incidents. You can still test live firewall interception below.</td></tr>';
+      if(incTbody)incTbody.innerHTML='<tr><td colspan="6" class="empty" style="color:var(--amber)">Incident triage is available in the public workspace. Reload to retry.</td></tr>';
       const secTbody=$('sec-events-tbody');
-      if(secTbody)secTbody.innerHTML='<tr><td colspan="7" class="empty" style="color:var(--amber)">Sign in with GitHub to stream live security events. Run the Attack Simulator below to test live WAF blocking.</td></tr>';
+      if(secTbody)secTbody.innerHTML='<tr><td colspan="7" class="empty" style="color:var(--amber)">Security events are available in the public workspace. Reload to retry.</td></tr>';
       return;
     }
     toast(err.message||'Failed to load Security Shield');
@@ -2916,25 +2663,8 @@ async function submitNewIncident(e){
   };
   try{
     let res;
-    if(state.authenticated){
-      res = await api('/api/admin/security/incidents',{
-        method:'POST',
-        body:JSON.stringify(payload)
-      });
-      toast(`Incident ${res.incident?.id||''} created successfully`);
-    } else {
-      res = await api('/api/trust-center/report-vulnerability',{
-        method:'POST',
-        body:JSON.stringify({
-          title: payload.title,
-          description: payload.description,
-          severity: payload.severity,
-          affected_component: payload.endpoint,
-          reporter_contact: state.currentUser ? `@${state.currentUser.login}` : 'Security Operator'
-        })
-      });
-      toast(`Incident ${res.incident_id||''} filed successfully`);
-    }
+    res = await api('/api/admin/security/incidents',{method:'POST',body:JSON.stringify(payload)});
+    toast(`Incident ${res.incident?.id||''} created successfully`);
     const modal=$('incident-modal');
     if(modal){
       modal.style.display='none';
@@ -2949,31 +2679,6 @@ async function submitNewIncident(e){
 
 (async()=>{
   try{
-    const urlParams=new URLSearchParams(window.location.search);
-    const authError=urlParams.get('auth_error');
-    const authSuccess=urlParams.get('auth_success');
-    const authAlert=$('auth-alert');
-    if(authError&&authAlert){
-      authAlert.style.display='flex';
-      authAlert.style.background='#2e1212';
-      authAlert.style.border='1px solid #732a2a';
-      authAlert.style.color='#ff9999';
-      authAlert.innerHTML=`<span><strong>Authentication Notice:</strong> ${escapeHtml(authError)}</span><button style="background:none;border:0;color:#ff9999;font-size:16px;cursor:pointer" onclick="$('auth-alert').style.display='none'">×</button>`;
-      window.history.replaceState({},document.title,window.location.pathname);
-    }else if(authSuccess&&authAlert){
-      authAlert.style.display='flex';
-      authAlert.style.background='#10261c';
-      authAlert.style.border='1px solid #23543d';
-      authAlert.style.color='var(--lime)';
-      authAlert.innerHTML=`<span><strong>Success:</strong> ${escapeHtml(authSuccess)}</span><button style="background:none;border:0;color:var(--lime);font-size:16px;cursor:pointer" onclick="$('auth-alert').style.display='none'">×</button>`;
-      window.history.replaceState({},document.title,window.location.pathname);
-    }
-
-    state.csrf='';
-    state.authStatus={auth_required:false,authenticated:false};
-    state.authenticated=false;
-    state.currentUser=null;
-    state.role='all';
 
     const h=await api('/api/health');
     $('sys-status').textContent='Sarvam '+(h.sarvam_configured?'connected':'needs API key')+' · Neo4j '+(h.neo4j_connected?'connected':'memory mode');
