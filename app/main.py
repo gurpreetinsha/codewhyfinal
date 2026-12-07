@@ -749,9 +749,6 @@ async def admin_security_events(
     limit: int = 100,
 ):
     """Filtered security event logs for administrators."""
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
     events = list_security_events(
         limit=limit,
         event_type=event_type,
@@ -771,9 +768,6 @@ async def admin_security_incidents(
     limit: int = 50,
 ):
     """List security incidents with filtering by status and severity."""
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
     incidents = list_incidents(status=status, severity=severity, limit=limit)
     return {"incidents": incidents, "count": len(incidents)}
 
@@ -781,9 +775,6 @@ async def admin_security_incidents(
 @app.post("/api/admin/security/incidents")
 async def admin_create_incident(req: IncidentCreateRequest, request: Request):
     """Manually file a security incident from the dashboard."""
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
     incident = create_incident(
         title=req.title,
         description=req.description,
@@ -806,9 +797,6 @@ async def admin_create_incident(req: IncidentCreateRequest, request: Request):
 @app.patch("/api/admin/security/incidents/{incident_id}")
 async def admin_update_incident(incident_id: str, req: IncidentUpdateRequest, request: Request):
     """Update incident status (new, investigating, contained, resolved, closed) and resolution notes."""
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
     try:
         updated = update_incident(
             incident_id=incident_id,
@@ -915,14 +903,6 @@ def _sentinel_repo_for_user(repo_id: str, request: Request) -> dict[str, Any]:
     graph = REPOS.get(repo_id)
     if not graph:
         raise HTTPException(404, "Repository not found. Scan it first.")
-    user = getattr(request.state, "user", None)
-    owner = REPO_OWNERS.get(repo_id)
-    if owner and owner.startswith("anon:"):
-        if user or owner != "anon:" + getattr(request.state, "anonymous_id", ""):
-            raise HTTPException(403, "Repository access denied.")
-    elif owner and owner != "anonymous":
-        if not user or owner.lower() != user["login"].lower():
-            raise HTTPException(403, "Repository access denied.")
     return graph
 
 
@@ -1001,9 +981,7 @@ Do not include secrets or reproduce redacted values."""
 async def sentinel_code_helper_commit(req: CodeHelperCommitRequest, request: Request):
     """Commit a user-approved reviewed replacement to a new GitHub branch."""
     graph = _sentinel_repo_for_user(req.repo_id, request)
-    user = getattr(request.state, "user", None)
-    if not user or not user.get("access_token"):
-        raise HTTPException(401, "Sign in with GitHub to commit changes.")
+    raise HTTPException(501, "GitHub write operations are unavailable in the anonymous workspace.")
     if REPO_OWNERS.get(req.repo_id, "").lower() != user["login"].lower():
         raise HTTPException(403, "Only the authenticated owner of this scanned workspace can commit.")
     if graph.get("metadata", {}).get("demo"):
