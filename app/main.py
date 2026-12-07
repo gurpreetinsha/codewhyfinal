@@ -100,8 +100,6 @@ def current_sarvam_api_key() -> str:
 init_auth_db()
 init_monetization_db()
 init_shield_db()
-if AUTH_REQUIRED and not oauth_ready():
-    raise RuntimeError("AUTH_REQUIRED=true needs a configured GitHub or Google OAuth client and SESSION_SECRET (32+ characters).")
 
 DEMO_FILES = {
     "README.md": "# Atlas Commerce\nA small commerce API demo with authentication, order processing, and payment integration.\n",
@@ -659,63 +657,7 @@ async def auth_and_tenant_middleware(request: Request, call_next):
         "/api/auth/google", "/api/auth/google/callback", "/api/auth/logout", "/api/trust-center", "/api/trust-center/soc2", "/api/trust-center/report-vulnerability"
     }
 
-    if AUTH_REQUIRED and raw_path.startswith("/api/") and raw_path not in public_paths and not user:
-        record_security_event(
-            event_type="access.unauthorized",
-            severity="low",
-            ip_address=client_ip,
-            endpoint=raw_path,
-            method=request.method,
-            result="blocked",
-            detail="Unauthenticated API request rejected under AUTH_REQUIRED=true.",
-        )
-        from fastapi.responses import JSONResponse
-        return JSONResponse({"detail": "Sign in to access this workspace."}, status_code=401)
-
-    if user and user.get("status") == "suspended" and raw_path not in {"/api/auth/status", "/api/auth/logout"}:
-        record_security_event(
-            event_type="access.forbidden",
-            severity="medium",
-            user=user,
-            ip_address=client_ip,
-            endpoint=raw_path,
-            method=request.method,
-            result="blocked",
-            detail="Suspended account attempt to access protected resource.",
-        )
-        from fastapi.responses import JSONResponse
-        return JSONResponse({"detail": "Your account has been suspended by an administrator."}, status_code=403)
-
-    if user and request.method in {"POST", "PUT", "PATCH", "DELETE"} and raw_path not in {"/api/auth/logout", "/api/trust-center/report-vulnerability"}:
-        csrf = request.headers.get("X-CSRF-Token", "")
-        if not valid_csrf(user, csrf):
-            record_security_event(
-                event_type="access.forbidden",
-                severity="medium",
-                user=user,
-                ip_address=client_ip,
-                endpoint=raw_path,
-                method=request.method,
-                result="blocked",
-                detail="CSRF token validation failure on state-changing request.",
-            )
-            from fastapi.responses import JSONResponse
-            return JSONResponse({"detail": "CSRF validation failed. Refresh and try again."}, status_code=403)
-
-    for repo_id, owner in REPO_OWNERS.items():
-        if raw_path == "/api/repos/" + repo_id or raw_path.startswith("/api/repos/" + repo_id + "/"):
-            if owner.startswith("anon:"):
-                if user or owner != "anon:" + anon_id:
-                    from fastapi.responses import JSONResponse
-                    return JSONResponse({"detail": "Repository access denied."}, status_code=404)
-            elif owner != "anonymous":
-                if not user:
-                    from fastapi.responses import JSONResponse
-                    return JSONResponse({"detail": "Sign in to access this repository workspace."}, status_code=401)
-                if owner.lower() != user["login"].lower():
-                    from fastapi.responses import JSONResponse
-                    return JSONResponse({"detail": "Repository access denied."}, status_code=404)
-
+    # Public demo mode: repository workspaces are accessible without user sessions.
     personal_sarvam_key = get_sarvam_key(user.get("id") if user else None)
     sarvam_key_token = _CURRENT_SARVAM_KEY.set(personal_sarvam_key or SARVAM_API_KEY)
     user_id_token = _CURRENT_USER_ID.set(int(user["id"]) if user else 0)
