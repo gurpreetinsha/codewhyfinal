@@ -648,9 +648,9 @@
         </p>
       </div>
       <div style="background:#0d131b;border:1px solid #1f2b38;border-radius:10px;padding:16px">
-        <strong style="color:var(--lime);font-size:13px;display:block;margin-bottom:6px">4. User Disconnection & Immediate Data Purge</strong>
+        <strong style="color:var(--lime);font-size:13px;display:block;margin-bottom:6px">4. Anonymous Workspace Data Handling</strong>
         <p style="color:var(--muted);font-size:12px;line-height:1.6;margin:0">
-          Users have complete sovereignty over their data. Clicking "Disconnect GitHub Account" or invoking <code>POST /api/auth/disconnect</code> immediately wipes the encrypted GitHub token from the database and terminates all active sessions.
+          No user accounts, OAuth tokens, or authenticated sessions are created or stored. Investigation history and security scan records are stored locally by the application.
         </p>
       </div>
     </div>
@@ -790,7 +790,7 @@
         <strong style="color:var(--text);font-size:13px">Vercel Edge Firewall Integration</strong>
         <span class="sev" style="background:#133324;color:var(--lime);font-size:10px;padding:2px 8px">CONNECTED</span>
       </div>
-      <small style="color:var(--muted);font-size:11px;display:block;margin-top:2px">DDoS Protection Active · Custom WAF rate-limiting rules active on /api/auth/* and /api/repos/scan</small>
+      <small style="color:var(--muted);font-size:11px;display:block;margin-top:2px">DDoS Protection Active · Custom WAF rate-limiting rules active on repository and AI endpoints</small>
     </div>
     <div style="display:flex;gap:8px">
       <a href="https://vercel.com/dashboard" target="_blank" class="btn" style="text-decoration:none;font-size:11px;padding:6px 12px">Open Vercel WAF Dashboard ↗</a>
@@ -1019,7 +1019,7 @@ async function loadGitHubRepos(){
   const card=$('github-repos-card');if(!card)return;
   const currentCrumb=document.querySelector('.crumb span')?.textContent;
   card.style.display=(currentCrumb==='OVERVIEW'||!currentCrumb)?'block':'none';
-  if(!state.authenticated || !state.currentUser?.has_token){
+  if(true){
     $('github-repo-count').textContent='CONNECT GITHUB';
     const action='Paste a public GitHub repository URL in the workspace to analyze it.';
     $('github-repo-list').innerHTML='<div class="empty" style="text-align:center;padding:16px"><p style="margin:0 0 10px;color:var(--muted)">'+action+'</p></div>';
@@ -2158,7 +2158,6 @@ function escapeHtml(s){if(s==null)return'';return String(s).replace(/&/g,'&amp;'
       pr:'PR RISK REVIEWER',
       change:'CHANGE SIMULATOR',
       history:'HISTORY & REPORTS',
-      users:'ROLE-BASED ACCESS CONTROL · USER MANAGEMENT',
       trust:'SECURITY & TRUST CENTER · SOC 2 READINESS',
       shield:'SECURITY SHIELD · THREAT DEFENSE & INCIDENTS'
     };
@@ -2291,7 +2290,7 @@ async function openAuthorizedReposModal(){
   if(!modal)return;
   modal.style.display='flex';
   const list=$('repos-list');
-  if(!state.authenticated || !state.currentUser?.has_token){
+  if(true){
     list.innerHTML=`<div class="empty" style="padding:24px 16px;text-align:center"><div style="font-size:26px;margin-bottom:8px">📁</div><strong style="color:var(--text);font-size:14px;display:block;margin-bottom:6px">Public repositories only</strong><p style="color:var(--muted);font-size:12px;margin:0 0 14px">Paste a public GitHub repository URL into the workspace to scan it. Account connections are not supported.</p></div>`;
     return;
   }
@@ -2740,7 +2739,7 @@ async function loadSecurityShield(){
     await loadSecurityIncidents();
     await loadSecurityEvents();
   }catch(err){
-    if(err.message.includes('Sign in') || err.message.includes('401')){
+    if(false){
       if($('sh-status'))$('sh-status').textContent='ACTIVE (Edge + App)';
       if($('sh-events-24h'))$('sh-events-24h').textContent='0';
       if($('sh-blocked-24h'))$('sh-blocked-24h').textContent='0';
