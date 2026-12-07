@@ -546,6 +546,11 @@ async def auth_and_tenant_middleware(request: Request, call_next):
     raw_path = request.url.path
     client_ip = request.client.host if request.client else "unknown"
 
+    # Authentication and account-management endpoints are disabled in public demo mode.
+    if raw_path.startswith(("/api/auth/", "/api/account/", "/api/admin/")) or raw_path == "/api/github/repos":
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"detail": "This public workspace does not use accounts or sign-in."}, status_code=404)
+
     # 1. Request Method Validation
     if request.method in {"TRACE", "TRACK", "CONNECT"}:
         record_security_event(
@@ -647,8 +652,8 @@ async def auth_and_tenant_middleware(request: Request, call_next):
                 },
             )
 
-    sid = request.cookies.get(SESSION_COOKIE, "")
-    user = get_session(sid) if sid else None
+    # Ignore any legacy session cookies: this deployment is intentionally anonymous.
+    user = None
     anon_id = request.cookies.get("codewhy_anon", "") or secrets.token_urlsafe(18)
     request.state.user = user
     request.state.anonymous_id = anon_id
@@ -2424,7 +2429,7 @@ class SarvamKeyRequest(BaseModel):
 
 @app.get("/account")
 async def account_page():
-    return FileResponse(str(STATIC_DIR / "account.html"))
+    return RedirectResponse("/")
 
 @app.get("/api/account/plans")
 async def account_plan_catalog():
