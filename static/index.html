@@ -64,7 +64,7 @@
 <div class="side-bottom"><div class="status"><strong><span class="dot"></span>System operational</strong><div id="sys-status">Checking integrations…</div><div style="margin-top:8px">CODEWHY v1.0 · Hackathon build</div></div></div>
 </aside>
 <main class="main">
-<header class="top"><div class="crumb">WORKSPACE / <span style="color:#dce5f0">OVERVIEW</span></div><div class="topright"><span class="pill" id="mode-pill">DEMO WORKSPACE</span><button class="btn" id="my-repos-btn" style="display:inline-block;padding:7px 11px;font-size:11px">📁 My Repositories</button><button class="btn" id="auth-action" style="display:inline-block;padding:7px 11px;font-size:11px">Sign in</button><a class="btn" href="/account" style="display:inline-block;padding:7px 11px;font-size:11px;text-decoration:none">Plans & API Keys</a><div class="avatar" id="avatar" style="cursor:pointer" title="Click to view profile menu">G</div></div></header>
+<header class="top"><div class="crumb">WORKSPACE / <span style="color:#dce5f0">OVERVIEW</span></div><div class="topright"><span class="pill" id="mode-pill">DEMO WORKSPACE</span><button class="btn" id="my-repos-btn" style="display:inline-block;padding:7px 11px;font-size:11px">📁 My Repositories</button><button class="btn" id="google-auth-action" style="display:none;padding:7px 11px;font-size:11px">Continue with Google</button><button class="btn" id="connect-github-action" style="display:none;padding:7px 11px;font-size:11px">Connect GitHub</button><button class="btn" id="auth-action" style="display:none;padding:7px 11px;font-size:11px">Sign in with GitHub</button><a class="btn" href="/account" style="display:inline-block;padding:7px 11px;font-size:11px;text-decoration:none">Plans & API Keys</a><div class="avatar" id="avatar" style="cursor:pointer" title="Click to view profile menu">G</div></div></header>
 <div id="auth-alert" style="display:none;padding:12px 18px;border-radius:10px;margin-bottom:20px;font-size:12px;display:flex;align-items:center;justify-content:space-between"></div>
 <section class="hero"><div><div class="eyebrow">Codebase intelligence, not guesswork</div><h1>Know your code.<br><span style="color:var(--lime)">Know the why.</span></h1><p>Map the moving parts, uncover hidden dependencies, and ask the questions your code never documented.</p></div><div class="actions"><button class="btn" id="demo-btn">↗ Load demo</button><button class="btn primary" onclick="document.getElementById('repo-url').focus()">＋ Connect repository</button></div></section>
 <section class="connect"><div class="spark">✳</div><div class="connect-copy"><strong>Bring a codebase into focus</strong><small>Connect a GitHub repository to map its architecture in seconds.</small></div><div class="connect-form"><input id="repo-url" placeholder="https://github.com/owner/repository"><button class="btn primary" id="scan-btn">Scan repo →</button></div></section>
@@ -1052,9 +1052,10 @@ async function loadGitHubRepos(){
   const card=$('github-repos-card');if(!card)return;
   const currentCrumb=document.querySelector('.crumb span')?.textContent;
   card.style.display=(currentCrumb==='OVERVIEW'||!currentCrumb)?'block':'none';
-  if(!state.authenticated){
+  if(!state.authenticated || !state.currentUser?.has_token){
     $('github-repo-count').textContent='CONNECT GITHUB';
-    $('github-repo-list').innerHTML='<div class="empty" style="text-align:center;padding:16px"><p style="margin:0 0 10px;color:var(--muted)">Sign in with GitHub to list and analyze your repositories.</p><a class="btn primary" href="/api/auth/github" style="display:inline-block;text-decoration:none;padding:7px 13px">Sign in with GitHub →</a></div>';
+    const action=state.authenticated?'Connect GitHub to this Google account':'Sign in with GitHub to list and analyze your repositories.';
+    $('github-repo-list').innerHTML='<div class="empty" style="text-align:center;padding:16px"><p style="margin:0 0 10px;color:var(--muted)">'+action+'</p><a class="btn primary" href="/api/auth/github" style="display:inline-block;text-decoration:none;padding:7px 13px">Connect GitHub →</a></div>';
     return;
   }
   $('github-repo-count').textContent='LOADING';
@@ -2323,8 +2324,8 @@ async function openAuthorizedReposModal(){
   if(!modal)return;
   modal.style.display='flex';
   const list=$('repos-list');
-  if(!state.authenticated){
-    list.innerHTML=`<div class="empty" style="padding:24px 16px;text-align:center"><div style="font-size:26px;margin-bottom:8px">📁</div><strong style="color:var(--text);font-size:14px;display:block;margin-bottom:6px">Connect your GitHub Account</strong><p style="color:var(--muted);font-size:12px;margin:0 0 14px">Sign in with GitHub to view, select, and analyze your repositories.</p><a class="btn primary" href="/api/auth/github" style="display:inline-block;text-decoration:none;padding:8px 14px;font-size:12px">Sign in with GitHub →</a></div>`;
+  if(!state.authenticated || !state.currentUser?.has_token){
+    list.innerHTML=`<div class="empty" style="padding:24px 16px;text-align:center"><div style="font-size:26px;margin-bottom:8px">📁</div><strong style="color:var(--text);font-size:14px;display:block;margin-bottom:6px">Connect your GitHub Account</strong><p style="color:var(--muted);font-size:12px;margin:0 0 14px">Authorize GitHub to view, select, and analyze your repositories. This will link GitHub to your signed-in Google account.</p><a class="btn primary" href="/api/auth/github" style="display:inline-block;text-decoration:none;padding:8px 14px;font-size:12px">Connect GitHub →</a></div>`;
     return;
   }
   list.innerHTML='<div class="empty">Loading authorized repositories from GitHub…</div>';
@@ -2975,15 +2976,29 @@ async function submitNewIncident(e){
     state.currentUser=auth.user;
     state.role='all';
 
-    if(auth.oauth_configured){
-      $('auth-action').style.display='inline-block';
-      $('auth-action').textContent=auth.authenticated?'Sign out':'Sign in with GitHub';
-      $('auth-action').onclick=async()=>{
-        if(auth.authenticated){
-          await api('/api/auth/logout',{method:'POST'});
-          location.reload();
-        }else location.href='/api/auth/github';
+    const googleAuthButton=$('google-auth-action');
+    const githubAuthButton=$('auth-action');
+    const connectGitHubButton=$('connect-github-action');
+    if(auth.authenticated){
+      githubAuthButton.style.display='inline-block';
+      githubAuthButton.textContent='Sign out';
+      githubAuthButton.onclick=async()=>{
+        await api('/api/auth/logout',{method:'POST'});
+        location.reload();
       };
+      if(auth.user?.provider==='google'&&!auth.user?.has_token){
+        connectGitHubButton.style.display='inline-block';
+        connectGitHubButton.onclick=()=>location.href='/api/auth/github';
+      }
+    }else{
+      if(auth.google_oauth_configured){
+        googleAuthButton.style.display='inline-block';
+        googleAuthButton.onclick=()=>location.href='/api/auth/google';
+      }
+      if(auth.github_oauth_configured){
+        githubAuthButton.style.display='inline-block';
+        githubAuthButton.onclick=()=>location.href='/api/auth/github';
+      }
     }
 
     if(auth.authenticated&&auth.user){
@@ -2998,7 +3013,7 @@ async function submitNewIncident(e){
       $('mode-pill').textContent='WORKSPACE';
       const myReposBtn=$('my-repos-btn');
       const curCrumb=document.querySelector('.crumb span')?.textContent;
-      if(myReposBtn)myReposBtn.style.display=(curCrumb==='OVERVIEW'||!curCrumb)?'inline-block':'none';
+      if(myReposBtn)myReposBtn.style.display=(auth.user?.has_token&&(curCrumb==='OVERVIEW'||!curCrumb))?'inline-block':'none';
 
       const auditBtn=$('audit-btn');
       if(auditBtn)auditBtn.style.display='inline-block';
@@ -3008,7 +3023,7 @@ async function submitNewIncident(e){
       if(state.currentUser){
         openUserProfileModal(state.currentUser,state.authStatus);
       }else{
-        location.href='/api/auth/github';
+        location.href=auth.google_oauth_configured?'/api/auth/google':'/api/auth/github';
       }
     });
 
@@ -3054,7 +3069,10 @@ async function submitNewIncident(e){
     });
 
     if(auth.auth_required&&!auth.authenticated){
-      document.querySelector('.main').innerHTML='<div style="max-width:620px;margin:15vh auto;text-align:center"><div class="eyebrow">SECURE WORKSPACE</div><h1>Sign in to CODEWHY</h1><p style="color:var(--muted);line-height:1.7">Authenticate with GitHub to access your repositories, investigations and security reports.</p><a class="btn primary" style="display:inline-block;text-decoration:none;margin-top:16px" href="/api/auth/github">Continue with GitHub →</a></div>';
+      const signInLinks=[];
+      if(auth.google_oauth_configured)signInLinks.push('<a class="btn primary" style="display:inline-block;text-decoration:none;margin:8px;padding:12px 18px" href="/api/auth/google">Continue with Google</a>');
+      if(auth.github_oauth_configured)signInLinks.push('<a class="btn" style="display:inline-block;text-decoration:none;margin:8px;padding:12px 18px" href="/api/auth/github">Continue with GitHub</a>');
+      document.querySelector('.main').innerHTML='<div style="max-width:620px;margin:15vh auto;text-align:center"><div class="eyebrow">SECURE WORKSPACE</div><h1>Sign in to CODEWHY</h1><p style="color:var(--muted);line-height:1.7">Use Google to sign in, or GitHub to sign in and authorize repository access.</p>'+signInLinks.join('')+'</div>';
       return;
     }
 

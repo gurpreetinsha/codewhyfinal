@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 from app.security import redact_source, security_report, scan_source
 from app.auth import (
     AUTH_REQUIRED, CSRF_COOKIE, OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, OAUTH_REDIRECT_URI,
+    GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, github_oauth_ready, google_oauth_ready,
     SESSION_COOKIE, audit, audit_list, create_session, delete_session, get_session, init_auth_db,
     load_investigations, load_security_scans, oauth_ready, save_investigation, save_security_scan,
     valid_csrf, save_sentinel_investigation, load_sentinel_investigations, get_sentinel_investigation,
@@ -100,7 +101,7 @@ init_auth_db()
 init_monetization_db()
 init_shield_db()
 if AUTH_REQUIRED and not oauth_ready():
-    raise RuntimeError("AUTH_REQUIRED=true needs GITHUB_OAUTH_CLIENT_ID, GITHUB_OAUTH_CLIENT_SECRET, GITHUB_OAUTH_REDIRECT_URI, and SESSION_SECRET (32+ characters).")
+    raise RuntimeError("AUTH_REQUIRED=true needs a configured GitHub or Google OAuth client and SESSION_SECRET (32+ characters).")
 
 DEMO_FILES = {
     "README.md": "# Atlas Commerce\nA small commerce API demo with authentication, order processing, and payment integration.\n",
@@ -655,7 +656,7 @@ async def auth_and_tenant_middleware(request: Request, call_next):
     request.state.anonymous_id = anon_id
     public_paths = {
         "/api/health", "/api/auth/status", "/api/auth/github", "/api/auth/callback",
-        "/api/auth/logout", "/api/trust-center", "/api/trust-center/soc2", "/api/trust-center/report-vulnerability"
+        "/api/auth/google", "/api/auth/google/callback", "/api/auth/logout", "/api/trust-center", "/api/trust-center/soc2", "/api/trust-center/report-vulnerability"
     }
 
     if AUTH_REQUIRED and raw_path.startswith("/api/") and raw_path not in public_paths and not user:
@@ -669,7 +670,7 @@ async def auth_and_tenant_middleware(request: Request, call_next):
             detail="Unauthenticated API request rejected under AUTH_REQUIRED=true.",
         )
         from fastapi.responses import JSONResponse
-        return JSONResponse({"detail": "Sign in with GitHub to access this workspace."}, status_code=401)
+        return JSONResponse({"detail": "Sign in to access this workspace."}, status_code=401)
 
     if user and user.get("status") == "suspended" and raw_path not in {"/api/auth/status", "/api/auth/logout"}:
         record_security_event(
@@ -751,7 +752,9 @@ async def auth_status(request: Request):
     user = getattr(request.state, "user", None)
     return {
         "auth_required": AUTH_REQUIRED,
-        "oauth_configured": oauth_ready(),
+        "oauth_configured": github_oauth_ready(),
+        "github_oauth_configured": github_oauth_ready(),
+        "google_oauth_configured": google_oauth_ready(),
         "authenticated": bool(user),
         "user": ({
             "id": user["id"],
@@ -760,15 +763,16 @@ async def auth_status(request: Request):
             "avatar_url": user.get("avatar_url", ""),
             "role": user.get("role", "developer"),
             "status": user.get("status", "active"),
-            "has_token": user.get("has_token", True)
+            "has_token": user.get("has_token", True),
+            "provider": user.get("provider", "github")
         } if user else None),
         "csrf_token": request.cookies.get(CSRF_COOKIE, "")
     }
 
 @app.get("/api/auth/github")
 async def github_oauth_start():
-    if not oauth_ready():
-        raise HTTPException(503, "GitHub OAuth is not configured. Set the OAuth environment variables first.")
+    if not github_oauth_ready():
+        raise HTTPException(503, "GitHub OAuth is not configured. Set GITHUB_OAUTH_CLIENT_ID, GITHUB_OAUTH_CLIENT_SECRET and GITHUB_OAUTH_REDIRECT_URI.")
     state = secrets.token_urlsafe(32)
     from urllib.parse import urlencode
     params = urlencode({"client_id": OAUTH_CLIENT_ID, "redirect_uri": OAUTH_REDIRECT_URI, "scope": "read:user user:email repo", "state": state})
@@ -841,14 +845,131 @@ async def github_oauth_callback(
             return response
         profile = profile_response.json()
 
-    sid, csrf = create_session(profile, access_token)
-    user = {"id": profile["id"], "login": profile["login"]}
-    audit(user, "auth.login", "", "GitHub OAuth")
+    # If a Google-authenticated user starts GitHub OAuth, attach the GitHub
+    # authorization to that existing CODEWHY identity instead of creating a second account.
+    current_user = get_session(request.cookies.get(SESSION_COOKIE, ""))
+    if current_user and current_user.get("provider") == "google":
+        linked_profile = {
+            "id": current_user["id"],
+            "login": current_user["login"],
+            "name": current_user.get("name") or current_user["login"],
+            "avatar_url": current_user.get("avatar_url", ""),
+        }
+        sid, csrf = create_session(linked_profile, access_token, provider="google")
+        user = {"id": current_user["id"], "login": current_user["login"]}
+        audit(user, "auth.github_link", profile.get("login", ""), "GitHub OAuth linked to Google identity")
+    else:
+        sid, csrf = create_session(profile, access_token)
+        user = {"id": profile["id"], "login": profile["login"]}
+        audit(user, "auth.login", "", "GitHub OAuth")
     response = RedirectResponse("/?auth_success=1", status_code=302)
     secure = OAUTH_REDIRECT_URI.startswith("https://")
     response.set_cookie(SESSION_COOKIE, sid, httponly=True, secure=secure, samesite="lax", max_age=43200, path="/")
     response.set_cookie(CSRF_COOKIE, csrf, httponly=False, secure=secure, samesite="lax", max_age=43200, path="/")
     response.delete_cookie(OAUTH_STATE_COOKIE, path="/api/auth")
+    return response
+
+
+GOOGLE_OAUTH_STATE_COOKIE = "codewhy_google_oauth_state"
+
+@app.get("/api/auth/google")
+async def google_oauth_start():
+    if not google_oauth_ready():
+        raise HTTPException(503, "Google sign-in is not configured. Set GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET and GOOGLE_OAUTH_REDIRECT_URI.")
+    from urllib.parse import urlencode
+    state = secrets.token_urlsafe(32)
+    params = urlencode({
+        "client_id": GOOGLE_CLIENT_ID,
+        "redirect_uri": GOOGLE_REDIRECT_URI,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "prompt": "select_account",
+    })
+    response = RedirectResponse("https://accounts.google.com/o/oauth2/v2/auth?" + params, status_code=302)
+    response.set_cookie(
+        GOOGLE_OAUTH_STATE_COOKIE, state, httponly=True,
+        secure=GOOGLE_REDIRECT_URI.startswith("https://"),
+        samesite="lax", max_age=600, path="/api/auth",
+    )
+    return response
+
+
+@app.get("/api/auth/google/callback")
+async def google_oauth_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+    error_description: str | None = None,
+):
+    from urllib.parse import quote
+    def fail(message: str):
+        response = RedirectResponse(f"/?auth_error={quote(message)}", status_code=302)
+        response.delete_cookie(GOOGLE_OAUTH_STATE_COOKIE, path="/api/auth")
+        return response
+
+    if error:
+        return fail(error_description or error or "Google sign-in was cancelled.")
+    if not code or not state:
+        return fail("Missing Google authorization code or state.")
+    expected_state = request.cookies.get(GOOGLE_OAUTH_STATE_COOKIE, "")
+    if not expected_state or not hmac.compare_digest(expected_state, state):
+        return fail("Google sign-in state expired or was invalid. Please try again.")
+
+    async with httpx.AsyncClient(timeout=20) as client:
+        token_response = await client.post(
+            "https://oauth2.googleapis.com/token",
+            data={
+                "code": code,
+                "client_id": GOOGLE_CLIENT_ID,
+                "client_secret": GOOGLE_CLIENT_SECRET,
+                "redirect_uri": GOOGLE_REDIRECT_URI,
+                "grant_type": "authorization_code",
+            },
+            headers={"Accept": "application/json"},
+        )
+        if token_response.status_code >= 400:
+            return fail("Google authorization-code exchange failed.")
+        token_data = token_response.json()
+        id_token = token_data.get("id_token")
+        if not id_token:
+            return fail("Google did not return an ID token.")
+
+        verify_response = await client.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"id_token": id_token},
+        )
+        if verify_response.status_code >= 400:
+            return fail("Google ID token could not be verified.")
+        claims = verify_response.json()
+
+    if (
+        claims.get("aud") != GOOGLE_CLIENT_ID
+        or claims.get("iss") not in {"accounts.google.com", "https://accounts.google.com"}
+        or not claims.get("sub")
+        or claims.get("email_verified") not in {True, "true"}
+    ):
+        return fail("Google identity token is invalid or the email is not verified.")
+
+    google_subject = str(claims["sub"])
+    # Stable negative integer IDs keep Google identities separate from positive GitHub IDs
+    # while remaining compatible with CODEWHY's existing SQLite foreign keys.
+    internal_id = -int(hashlib.sha256(("google:" + google_subject).encode()).hexdigest()[:15], 16)
+    email = str(claims.get("email", "")).strip().lower()
+    profile = {
+        "id": internal_id,
+        "login": email,
+        "name": claims.get("name") or email,
+        "avatar_url": claims.get("picture", ""),
+    }
+    sid, csrf = create_session(profile, "", provider="google")
+    audit({"id": internal_id, "login": email}, "auth.login", "", "Google OAuth")
+    response = RedirectResponse("/?auth_success=1", status_code=302)
+    secure = GOOGLE_REDIRECT_URI.startswith("https://")
+    response.set_cookie(SESSION_COOKIE, sid, httponly=True, secure=secure, samesite="lax", max_age=43200, path="/")
+    response.set_cookie(CSRF_COOKIE, csrf, httponly=False, secure=secure, samesite="lax", max_age=43200, path="/")
+    response.delete_cookie(GOOGLE_OAUTH_STATE_COOKIE, path="/api/auth")
     return response
 
 @app.post("/api/auth/logout")
