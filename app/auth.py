@@ -128,7 +128,7 @@ def init_auth_db() -> None:
 
 def _fernet() -> Fernet:
     if not SESSION_SECRET or len(SESSION_SECRET) < 32:
-        raise RuntimeError("SESSION_SECRET must be set to at least 32 characters when GitHub OAuth is enabled.")
+        raise RuntimeError("SESSION_SECRET must be set to at least 32 characters when OAuth is enabled.")
     key = base64.urlsafe_b64encode(hashlib.sha256(SESSION_SECRET.encode()).digest())
     return Fernet(key)
 
