@@ -26,8 +26,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.security import redact_source, security_report, scan_source
-from app.auth import (
-    audit, init_auth_db, load_investigations, load_security_scans,
+from app.storage import (
+    audit, init_storage_db, load_investigations, load_security_scans,
     save_investigation, save_security_scan, save_sentinel_investigation,
     load_sentinel_investigations, get_sentinel_investigation,
     update_sentinel_finding_status, get_sentinel_finding_statuses,
