@@ -7,7 +7,6 @@ import os
 import re
 import time
 import secrets
-import hmac
 from contextvars import ContextVar
 from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
@@ -95,7 +94,7 @@ def current_sarvam_api_key() -> str:
     return _CURRENT_SARVAM_KEY.get() or SARVAM_API_KEY
 
 
-init_auth_db()
+init_storage_db()
 init_monetization_db()
 init_shield_db()
 
