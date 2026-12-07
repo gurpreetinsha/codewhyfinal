@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 
 from app.security import redact_source, security_report, scan_source
 from app.storage import (
-    audit, init_storage_db, load_investigations, load_security_scans,
+    audit, audit_list, init_storage_db, load_investigations, load_security_scans,
     save_investigation, save_security_scan, save_sentinel_investigation,
     load_sentinel_investigations, get_sentinel_investigation,
     update_sentinel_finding_status, get_sentinel_finding_statuses,
@@ -805,6 +805,11 @@ async def admin_update_incident(incident_id: str, req: IncidentUpdateRequest, re
         raise HTTPException(404, str(exc))
     except ValueError as exc:
         raise HTTPException(400, str(exc))
+
+@app.get("/api/audit")
+async def public_audit(limit: int = 100):
+    """Read the anonymous workspace audit trail without account authentication."""
+    return {"events": audit_list(limit)}
 
 @app.get("/api/health")
 async def health():
