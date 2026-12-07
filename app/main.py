@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 
 from app.security import redact_source, security_report, scan_source
 from app.auth import (
-    AUTH_REQUIRED, CSRF_COOKIE, OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, OAUTH_REDIRECT_URI,
+    CSRF_COOKIE, OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, OAUTH_REDIRECT_URI,
     GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, github_oauth_ready, google_oauth_ready,
     SESSION_COOKIE, audit, audit_list, create_session, delete_session, get_session, init_auth_db,
     load_investigations, load_security_scans, oauth_ready, save_investigation, save_security_scan,
@@ -97,11 +97,11 @@ _CURRENT_USER_ID: ContextVar[int] = ContextVar("codewhy_user_id", default=0)
 def current_sarvam_api_key() -> str:
     return _CURRENT_SARVAM_KEY.get() or SARVAM_API_KEY
 
+AUTH_REQUIRED = False  # Public no-login deployment; environment flags cannot re-enable authentication.
+
 init_auth_db()
 init_monetization_db()
 init_shield_db()
-if AUTH_REQUIRED and not oauth_ready():
-    raise RuntimeError("AUTH_REQUIRED=true needs a configured GitHub or Google OAuth client and SESSION_SECRET (32+ characters).")
 
 DEMO_FILES = {
     "README.md": "# Atlas Commerce\nA small commerce API demo with authentication, order processing, and payment integration.\n",
@@ -548,6 +548,11 @@ async def auth_and_tenant_middleware(request: Request, call_next):
     raw_path = request.url.path
     client_ip = request.client.host if request.client else "unknown"
 
+    # Authentication and account-management endpoints are disabled in public demo mode.
+    if raw_path.startswith(("/api/auth/", "/api/account/", "/api/admin/")) or raw_path == "/api/github/repos":
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"detail": "This public workspace does not use accounts or sign-in."}, status_code=404)
+
     # 1. Request Method Validation
     if request.method in {"TRACE", "TRACK", "CONNECT"}:
         record_security_event(
@@ -649,8 +654,8 @@ async def auth_and_tenant_middleware(request: Request, call_next):
                 },
             )
 
-    sid = request.cookies.get(SESSION_COOKIE, "")
-    user = get_session(sid) if sid else None
+    # Ignore any legacy session cookies: this deployment is intentionally anonymous.
+    user = None
     anon_id = request.cookies.get("codewhy_anon", "") or secrets.token_urlsafe(18)
     request.state.user = user
     request.state.anonymous_id = anon_id
@@ -659,63 +664,7 @@ async def auth_and_tenant_middleware(request: Request, call_next):
         "/api/auth/google", "/api/auth/google/callback", "/api/auth/logout", "/api/trust-center", "/api/trust-center/soc2", "/api/trust-center/report-vulnerability"
     }
 
-    if AUTH_REQUIRED and raw_path.startswith("/api/") and raw_path not in public_paths and not user:
-        record_security_event(
-            event_type="access.unauthorized",
-            severity="low",
-            ip_address=client_ip,
-            endpoint=raw_path,
-            method=request.method,
-            result="blocked",
-            detail="Unauthenticated API request rejected under AUTH_REQUIRED=true.",
-        )
-        from fastapi.responses import JSONResponse
-        return JSONResponse({"detail": "Sign in to access this workspace."}, status_code=401)
-
-    if user and user.get("status") == "suspended" and raw_path not in {"/api/auth/status", "/api/auth/logout"}:
-        record_security_event(
-            event_type="access.forbidden",
-            severity="medium",
-            user=user,
-            ip_address=client_ip,
-            endpoint=raw_path,
-            method=request.method,
-            result="blocked",
-            detail="Suspended account attempt to access protected resource.",
-        )
-        from fastapi.responses import JSONResponse
-        return JSONResponse({"detail": "Your account has been suspended by an administrator."}, status_code=403)
-
-    if user and request.method in {"POST", "PUT", "PATCH", "DELETE"} and raw_path not in {"/api/auth/logout", "/api/trust-center/report-vulnerability"}:
-        csrf = request.headers.get("X-CSRF-Token", "")
-        if not valid_csrf(user, csrf):
-            record_security_event(
-                event_type="access.forbidden",
-                severity="medium",
-                user=user,
-                ip_address=client_ip,
-                endpoint=raw_path,
-                method=request.method,
-                result="blocked",
-                detail="CSRF token validation failure on state-changing request.",
-            )
-            from fastapi.responses import JSONResponse
-            return JSONResponse({"detail": "CSRF validation failed. Refresh and try again."}, status_code=403)
-
-    for repo_id, owner in REPO_OWNERS.items():
-        if raw_path == "/api/repos/" + repo_id or raw_path.startswith("/api/repos/" + repo_id + "/"):
-            if owner.startswith("anon:"):
-                if user or owner != "anon:" + anon_id:
-                    from fastapi.responses import JSONResponse
-                    return JSONResponse({"detail": "Repository access denied."}, status_code=404)
-            elif owner != "anonymous":
-                if not user:
-                    from fastapi.responses import JSONResponse
-                    return JSONResponse({"detail": "Sign in to access this repository workspace."}, status_code=401)
-                if owner.lower() != user["login"].lower():
-                    from fastapi.responses import JSONResponse
-                    return JSONResponse({"detail": "Repository access denied."}, status_code=404)
-
+    # Public demo mode: repository workspaces are accessible without user sessions.
     personal_sarvam_key = get_sarvam_key(user.get("id") if user else None)
     sarvam_key_token = _CURRENT_SARVAM_KEY.set(personal_sarvam_key or SARVAM_API_KEY)
     user_id_token = _CURRENT_USER_ID.set(int(user["id"]) if user else 0)
@@ -1943,8 +1892,6 @@ async def review_pull_request(repo_id: str, req: PullRequestReviewRequest, reque
     if not graph:
         raise HTTPException(404, "Scan the base repository first.")
     user = getattr(request.state, "user", None)
-    if AUTH_REQUIRED and not user:
-        raise HTTPException(401, "Sign in to review pull requests.")
     match = re.match(r"^https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pull/(\d+)", req.url.strip())
     if not match:
         raise HTTPException(400, "Enter a GitHub pull request URL.")
@@ -2482,7 +2429,7 @@ class SarvamKeyRequest(BaseModel):
 
 @app.get("/account")
 async def account_page():
-    return FileResponse(str(STATIC_DIR / "account.html"))
+    return RedirectResponse("/")
 
 @app.get("/api/account/plans")
 async def account_plan_catalog():

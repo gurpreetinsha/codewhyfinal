@@ -64,8 +64,8 @@
 <div class="side-bottom"><div class="status"><strong><span class="dot"></span>System operational</strong><div id="sys-status">Checking integrations…</div><div style="margin-top:8px">CODEWHY v1.0 · Hackathon build</div></div></div>
 </aside>
 <main class="main">
-<header class="top"><div class="crumb">WORKSPACE / <span style="color:#dce5f0">OVERVIEW</span></div><div class="topright"><span class="pill" id="mode-pill">DEMO WORKSPACE</span><button class="btn" id="my-repos-btn" style="display:inline-block;padding:7px 11px;font-size:11px">📁 My Repositories</button><button class="btn" id="google-auth-action" style="display:none;padding:7px 11px;font-size:11px">Continue with Google</button><button class="btn" id="connect-github-action" style="display:none;padding:7px 11px;font-size:11px">Connect GitHub</button><button class="btn" id="auth-action" style="display:none;padding:7px 11px;font-size:11px">Sign in with GitHub</button><a class="btn" href="/account" style="display:inline-block;padding:7px 11px;font-size:11px;text-decoration:none">Plans & API Keys</a><div class="avatar" id="avatar" style="cursor:pointer" title="Click to view profile menu">G</div></div></header>
-<div id="auth-alert" style="display:none;padding:12px 18px;border-radius:10px;margin-bottom:20px;font-size:12px;display:flex;align-items:center;justify-content:space-between"></div>
+<header class="top"><div class="crumb">WORKSPACE / <span style="color:#dce5f0">OVERVIEW</span></div><div class="topright"><span class="pill" id="mode-pill">DEMO WORKSPACE</span></div></header>
+
 <section class="hero"><div><div class="eyebrow">Codebase intelligence, not guesswork</div><h1>Know your code.<br><span style="color:var(--lime)">Know the why.</span></h1><p>Map the moving parts, uncover hidden dependencies, and ask the questions your code never documented.</p></div><div class="actions"><button class="btn" id="demo-btn">↗ Load demo</button><button class="btn primary" onclick="document.getElementById('repo-url').focus()">＋ Connect repository</button></div></section>
 <section class="connect"><div class="spark">✳</div><div class="connect-copy"><strong>Bring a codebase into focus</strong><small>Connect a GitHub repository to map its architecture in seconds.</small></div><div class="connect-form"><input id="repo-url" placeholder="https://github.com/owner/repository"><button class="btn primary" id="scan-btn">Scan repo →</button></div></section>
 <section class="card" id="github-repos-card" style="display:none;margin-bottom:18px">
@@ -260,7 +260,7 @@
             <pre id="sentinel-code-diff" class="code" style="max-height:420px;overflow:auto;white-space:pre-wrap;font:11px/1.55 var(--mono)"></pre>
           </details>
         </div>
-        <div class="result-panel" style="margin-top:10px">
+        <div class="result-panel" style="margin-top:10px;display:none">
           <h3>Commit reviewed fix</h3>
           <label style="display:block;font-size:11px;color:var(--muted);margin:8px 0">COMMIT MESSAGE
             <input id="sentinel-code-commit-message" value="Improve source code based on Sentinel review" maxlength="200" style="display:block;width:100%;margin-top:5px">
@@ -2969,116 +2969,14 @@ async function submitNewIncident(e){
       window.history.replaceState({},document.title,window.location.pathname);
     }
 
-    const auth=await api('/api/auth/status');
-    state.csrf=auth.csrf_token||'';
-    state.authStatus=auth;
-    state.authenticated=!!auth.authenticated;
-    state.currentUser=auth.user;
+    state.csrf='';
+    state.authStatus={auth_required:false,authenticated:false};
+    state.authenticated=false;
+    state.currentUser=null;
     state.role='all';
-
-    const googleAuthButton=$('google-auth-action');
-    const githubAuthButton=$('auth-action');
-    const connectGitHubButton=$('connect-github-action');
-    if(auth.authenticated){
-      githubAuthButton.style.display='inline-block';
-      githubAuthButton.textContent='Sign out';
-      githubAuthButton.onclick=async()=>{
-        await api('/api/auth/logout',{method:'POST'});
-        location.reload();
-      };
-      if(auth.user?.provider==='google'&&!auth.user?.has_token){
-        connectGitHubButton.style.display='inline-block';
-        connectGitHubButton.onclick=()=>location.href='/api/auth/github';
-      }
-    }else{
-      if(auth.google_oauth_configured){
-        googleAuthButton.style.display='inline-block';
-        googleAuthButton.onclick=()=>location.href='/api/auth/google';
-      }
-      if(auth.github_oauth_configured){
-        githubAuthButton.style.display='inline-block';
-        githubAuthButton.onclick=()=>location.href='/api/auth/github';
-      }
-    }
-
-    if(auth.authenticated&&auth.user){
-      const avatar=$('avatar');
-      if(avatar){
-        if(auth.user.avatar_url){
-          avatar.innerHTML=`<img src="${auth.user.avatar_url}" style="width:100%;height:100%;border-radius:50%;object-fit:cover">`;
-        }else{
-          avatar.textContent=(auth.user.login||'U').slice(0,1).toUpperCase();
-        }
-      }
-      $('mode-pill').textContent='WORKSPACE';
-      const myReposBtn=$('my-repos-btn');
-      const curCrumb=document.querySelector('.crumb span')?.textContent;
-      if(myReposBtn)myReposBtn.style.display=(auth.user?.has_token&&(curCrumb==='OVERVIEW'||!curCrumb))?'inline-block':'none';
-
-      const auditBtn=$('audit-btn');
-      if(auditBtn)auditBtn.style.display='inline-block';
-    }
-
-    $('avatar')?.addEventListener('click',()=>{
-      if(state.currentUser){
-        openUserProfileModal(state.currentUser,state.authStatus);
-      }else{
-        location.href=auth.google_oauth_configured?'/api/auth/google':'/api/auth/github';
-      }
-    });
-
-    $('repos-modal-close')?.addEventListener('click',()=>{const m=$('repos-modal');if(m)m.style.display='none';});
-    $('user-modal-close')?.addEventListener('click',()=>{const m=$('user-modal');if(m)m.style.display='none';});
-    $('incident-modal-close')?.addEventListener('click',()=>{const m=$('incident-modal');if(m)m.style.display='none';});
-    $('sentinel-fix-modal-close')?.addEventListener('click',()=>{const m=$('sentinel-fix-modal');if(m)m.style.display='none';});
-    window.addEventListener('click',(e)=>{
-      if(e.target===$('repos-modal'))$('repos-modal').style.display='none';
-      if(e.target===$('user-modal'))$('user-modal').style.display='none';
-      if(e.target===$('incident-modal'))$('incident-modal').style.display='none';
-      if(e.target===$('sentinel-fix-modal'))$('sentinel-fix-modal').style.display='none';
-    });
-
-    const openIncidentModal=()=>{
-      const m=$('incident-modal');
-      if(m){
-        m.style.display='flex';
-        m.style.alignItems='center';
-        m.style.justifyContent='center';
-        $('inc-title')?.focus();
-      }
-    };
-    $('btn-file-incident')?.addEventListener('click',openIncidentModal);
-    $('btn-file-incident-sec')?.addEventListener('click',openIncidentModal);
-    $('btn-refresh-shield')?.addEventListener('click',async()=>{
-      await loadSecurityShield();
-      toast('Security Shield metrics & audit events refreshed');
-    });
-    $('my-repos-btn')?.addEventListener('click',openAuthorizedReposModal);
-    $('user-modal-browse-repos')?.addEventListener('click',()=>{
-      $('user-modal').style.display='none';
-      openAuthorizedReposModal();
-    });
-    $('user-modal-disconnect')?.addEventListener('click',disconnectGitHub);
-    $('user-modal-signout')?.addEventListener('click',async()=>{
-      await api('/api/auth/logout',{method:'POST'});
-      location.reload();
-    });
-    $('refresh-users-btn')?.addEventListener('click',loadAdminUsers);
-    $('repos-filter-input')?.addEventListener('input',()=>{
-      renderAuthorizedReposList(authorizedReposCache||[]);
-    });
-
-    if(auth.auth_required&&!auth.authenticated){
-      const signInLinks=[];
-      if(auth.google_oauth_configured)signInLinks.push('<a class="btn primary" style="display:inline-block;text-decoration:none;margin:8px;padding:12px 18px" href="/api/auth/google">Continue with Google</a>');
-      if(auth.github_oauth_configured)signInLinks.push('<a class="btn" style="display:inline-block;text-decoration:none;margin:8px;padding:12px 18px" href="/api/auth/github">Continue with GitHub</a>');
-      document.querySelector('.main').innerHTML='<div style="max-width:620px;margin:15vh auto;text-align:center"><div class="eyebrow">SECURE WORKSPACE</div><h1>Sign in to CODEWHY</h1><p style="color:var(--muted);line-height:1.7">Use Google to sign in, or GitHub to sign in and authorize repository access.</p>'+signInLinks.join('')+'</div>';
-      return;
-    }
 
     const h=await api('/api/health');
     $('sys-status').textContent='Sarvam '+(h.sarvam_configured?'connected':'needs API key')+' · Neo4j '+(h.neo4j_connected?'connected':'memory mode');
-    loadGitHubRepos();
     await loadDemo();
     await loadHistory();
     await loadSecurityHistory();
