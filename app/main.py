@@ -538,7 +538,7 @@ class VulnerabilityReportRequest(BaseModel):
     affected_component: str = Field(default="")
 
 @app.middleware("http")
-async def auth_and_tenant_middleware(request: Request, call_next):
+async def public_request_middleware(request: Request, call_next):
     raw_path = request.url.path
     client_ip = request.client.host if request.client else "unknown"
 
@@ -643,7 +643,6 @@ async def auth_and_tenant_middleware(request: Request, call_next):
                 },
             )
 
-    # Ignore any legacy session cookies: this deployment is intentionally anonymous.
     user = None
     anon_id = "anonymous"
     request.state.user = user
