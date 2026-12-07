@@ -845,9 +845,23 @@ async def github_oauth_callback(
             return response
         profile = profile_response.json()
 
-    sid, csrf = create_session(profile, access_token)
-    user = {"id": profile["id"], "login": profile["login"]}
-    audit(user, "auth.login", "", "GitHub OAuth")
+    # If a Google-authenticated user starts GitHub OAuth, attach the GitHub
+    # authorization to that existing CODEWHY identity instead of creating a second account.
+    current_user = get_session(request.cookies.get(SESSION_COOKIE, ""))
+    if current_user and current_user.get("provider") == "google":
+        linked_profile = {
+            "id": current_user["id"],
+            "login": current_user["login"],
+            "name": current_user.get("name") or current_user["login"],
+            "avatar_url": current_user.get("avatar_url", ""),
+        }
+        sid, csrf = create_session(linked_profile, access_token, provider="google")
+        user = {"id": current_user["id"], "login": current_user["login"]}
+        audit(user, "auth.github_link", profile.get("login", ""), "GitHub OAuth linked to Google identity")
+    else:
+        sid, csrf = create_session(profile, access_token)
+        user = {"id": profile["id"], "login": profile["login"]}
+        audit(user, "auth.login", "", "GitHub OAuth")
     response = RedirectResponse("/?auth_success=1", status_code=302)
     secure = OAUTH_REDIRECT_URI.startswith("https://")
     response.set_cookie(SESSION_COOKIE, sid, httponly=True, secure=secure, samesite="lax", max_age=43200, path="/")
