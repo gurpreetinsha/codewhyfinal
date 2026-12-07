@@ -114,7 +114,10 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 | NEO4J_DATABASE | No | Defaults to neo4j |
 | GITHUB_OAUTH_CLIENT_ID | For sign-in | GitHub OAuth App client ID |
 | GITHUB_OAUTH_CLIENT_SECRET | For sign-in | GitHub OAuth App client secret |
-| GITHUB_OAUTH_REDIRECT_URI | For sign-in | Exact callback URL ending in /api/auth/callback |
+| GITHUB_OAUTH_REDIRECT_URI | For GitHub sign-in | Exact callback URL ending in /api/auth/callback |
+| GOOGLE_OAUTH_CLIENT_ID | For Google sign-in | OAuth 2.0 Web client ID |
+| GOOGLE_OAUTH_CLIENT_SECRET | For Google sign-in | OAuth 2.0 Web client secret |
+| GOOGLE_OAUTH_REDIRECT_URI | For Google sign-in | Exact callback URL ending in /api/auth/google/callback |
 | SESSION_SECRET | For OAuth | At least 32 random characters; also encrypts stored OAuth tokens |
 | AUTH_REQUIRED | Recommended true for internet deployment | Enforces sign-in, CSRF checks and repository ownership checks |
 | ADMIN_GITHUB_USERS | Optional | Comma-separated GitHub logins granted admin role |
@@ -129,7 +132,17 @@ Generate a session secret:
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ~~~
 
-## GitHub OAuth setup
+## OAuth setup
+
+### Google sign-in
+
+1. Create an OAuth 2.0 Client ID of type **Web application** in Google Cloud Console and configure the OAuth consent screen.
+2. Add your deployed origin to **Authorized JavaScript origins** and the exact callback URL `https://YOUR_DOMAIN/api/auth/google/callback` to **Authorized redirect URIs**.
+3. Set `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, and `GOOGLE_OAUTH_REDIRECT_URI` in the deployment environment.
+4. Google sign-in requests only `openid email profile`. The backend exchanges the authorization code and validates the ID token with Google's token verification endpoint, including audience, issuer, signature/expiry validation and verified email, before creating a CODEWHY session.
+5. Google sign-in establishes CODEWHY identity; it does not grant GitHub repository access. Users who need private-repository browsing or commit features must also authorize GitHub.
+
+### GitHub OAuth setup
 
 1. Create a GitHub OAuth App in GitHub Developer Settings.
 2. Set the Authorization callback URL to https://YOUR_DOMAIN/api/auth/callback.
@@ -137,7 +150,7 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 4. Set a strong SESSION_SECRET and set AUTH_REQUIRED=true.
 5. Add GitHub usernames to ADMIN_GITHUB_USERS and REVIEWER_GITHUB_USERS as needed.
 
-The current OAuth flow requests read:user user:email repo so users can scan private repositories available to their GitHub account. GitHub's OAuth repo scope is broad; review the permission prompt carefully. For a production enterprise rollout, prefer a GitHub App with narrowly scoped read-only repository permissions and an organisation installation/approval policy.
+The GitHub OAuth flow requests read:user user:email repo so users can scan private repositories available to their GitHub account. Google sign-in is an independent identity provider and does not request GitHub scopes. GitHub's OAuth repo scope is broad; review the permission prompt carefully. For a production enterprise rollout, prefer a GitHub App with narrowly scoped read-only repository permissions and an organisation installation/approval policy.
 
 Roles:
 - Developer: scan and investigate their own connected repository workspaces.
