@@ -26,6 +26,9 @@ AUTH_REQUIRED = os.getenv("AUTH_REQUIRED", "false").lower() in {"1", "true", "ye
 OAUTH_CLIENT_ID = os.getenv("GITHUB_OAUTH_CLIENT_ID", "")
 OAUTH_CLIENT_SECRET = os.getenv("GITHUB_OAUTH_CLIENT_SECRET", "")
 OAUTH_REDIRECT_URI = os.getenv("GITHUB_OAUTH_REDIRECT_URI", "")
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "")
+GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_OAUTH_REDIRECT_URI", "")
 SESSION_COOKIE = "codewhy_session"
 CSRF_COOKIE = "codewhy_csrf"
 SESSION_TTL = 60 * 60 * 12
@@ -49,6 +52,7 @@ def init_auth_db() -> None:
         conn.executescript("""
         CREATE TABLE IF NOT EXISTS users (
           github_id INTEGER PRIMARY KEY,
+          provider TEXT NOT NULL DEFAULT 'github',
           login TEXT NOT NULL,
           name TEXT NOT NULL DEFAULT '',
           avatar_url TEXT NOT NULL DEFAULT '',
@@ -114,7 +118,7 @@ def init_auth_db() -> None:
         CREATE INDEX IF NOT EXISTS sentinel_finding_repo_idx ON sentinel_finding_statuses(repo_id);
         """)
         # Safe migrations for existing databases
-        for col in ["name TEXT NOT NULL DEFAULT ''", "status TEXT NOT NULL DEFAULT 'active'"]:
+        for col in ["name TEXT NOT NULL DEFAULT ''", "status TEXT NOT NULL DEFAULT 'active'", "provider TEXT NOT NULL DEFAULT 'github'"]:
             try:
                 conn.execute(f"ALTER TABLE users ADD COLUMN {col}")
             except sqlite3.OperationalError:
@@ -128,8 +132,17 @@ def _fernet() -> Fernet:
     key = base64.urlsafe_b64encode(hashlib.sha256(SESSION_SECRET.encode()).digest())
     return Fernet(key)
 
+def _session_secret_ready() -> bool:
+    return len(SESSION_SECRET) >= 32 and not SESSION_SECRET.lower().startswith("replace")
+
+def github_oauth_ready() -> bool:
+    return bool(OAUTH_CLIENT_ID and OAUTH_CLIENT_SECRET and OAUTH_REDIRECT_URI and _session_secret_ready())
+
+def google_oauth_ready() -> bool:
+    return bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI and _session_secret_ready())
+
 def oauth_ready() -> bool:
-    return bool(OAUTH_CLIENT_ID and OAUTH_CLIENT_SECRET and OAUTH_REDIRECT_URI and len(SESSION_SECRET) >= 32 and not SESSION_SECRET.lower().startswith("replace"))
+    return github_oauth_ready() or google_oauth_ready()
 
 def encrypt_token(token: str) -> str:
     return _fernet().encrypt(token.encode()).decode() if token else ""
@@ -151,7 +164,7 @@ def role_for(login: str) -> str:
         return "reviewer"
     return "developer"
 
-def create_or_update_user(user: dict[str, Any], access_token: str) -> dict[str, Any]:
+def create_or_update_user(user: dict[str, Any], access_token: str, provider: str = "github") -> dict[str, Any]:
     now = int(time.time())
     github_id = user["id"]
     login = user["login"]
@@ -161,7 +174,7 @@ def create_or_update_user(user: dict[str, Any], access_token: str) -> dict[str, 
 
     with _db() as conn:
         existing = conn.execute(
-            "SELECT github_id, login, name, avatar_url, role, status, token_ciphertext FROM users WHERE github_id=?",
+            "SELECT github_id, provider, login, name, avatar_url, role, status, token_ciphertext FROM users WHERE github_id=?",
             (github_id,)
         ).fetchone()
 
@@ -176,18 +189,18 @@ def create_or_update_user(user: dict[str, Any], access_token: str) -> dict[str, 
             final_token = token_cipher if access_token else existing["token_ciphertext"]
 
             conn.execute(
-                """UPDATE users SET login=?, name=?, avatar_url=?, role=?, token_ciphertext=?, updated_at=?
+                """UPDATE users SET provider=?, login=?, name=?, avatar_url=?, role=?, token_ciphertext=?, updated_at=?
                 WHERE github_id=?""",
-                (login, name, avatar_url, role, final_token, now, github_id)
+                (provider, login, name, avatar_url, role, final_token, now, github_id)
             )
         else:
             # New user registration: default to 'developer' unless in bootstrap allowlists
             role = role_for(login)
             status = "active"
             conn.execute(
-                """INSERT INTO users(github_id, login, name, avatar_url, role, status, token_ciphertext, created_at, updated_at)
-                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (github_id, login, name, avatar_url, role, status, token_cipher, now, now)
+                """INSERT INTO users(github_id, provider, login, name, avatar_url, role, status, token_ciphertext, created_at, updated_at)
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (github_id, provider, login, name, avatar_url, role, status, token_cipher, now, now)
             )
             conn.execute(
                 "INSERT INTO audit_events(github_id,login,action,resource,detail,created_at) VALUES(?,?,?,?,?,?)",
@@ -196,6 +209,7 @@ def create_or_update_user(user: dict[str, Any], access_token: str) -> dict[str, 
 
     return {
         "id": github_id,
+        "provider": provider,
         "login": login,
         "name": name,
         "avatar_url": avatar_url,
@@ -204,12 +218,12 @@ def create_or_update_user(user: dict[str, Any], access_token: str) -> dict[str, 
         "has_token": bool(token_cipher or (existing and existing["token_ciphertext"] if existing else False))
     }
 
-def create_session(user: dict[str, Any], access_token: str) -> tuple[str, str]:
+def create_session(user: dict[str, Any], access_token: str, provider: str = "github") -> tuple[str, str]:
     now = int(time.time())
     sid, csrf = secrets.token_urlsafe(36), secrets.token_urlsafe(32)
     session_hash = hashlib.sha256(sid.encode()).hexdigest()
     csrf_hash = hashlib.sha256(csrf.encode()).hexdigest()
-    user_data = create_or_update_user(user, access_token)
+    user_data = create_or_update_user(user, access_token, provider=provider)
     with _db() as conn:
         conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now,))
         conn.execute(
@@ -225,7 +239,7 @@ def get_session(sid: str) -> dict[str, Any] | None:
     now = int(time.time())
     with _db() as conn:
         row = conn.execute("""
-            SELECT u.github_id, u.login, u.name, u.avatar_url, u.role, u.status, u.token_ciphertext, s.csrf_hash, s.expires_at
+            SELECT u.github_id, u.provider, u.login, u.name, u.avatar_url, u.role, u.status, u.token_ciphertext, s.csrf_hash, s.expires_at
             FROM sessions s JOIN users u ON u.github_id=s.github_id
             WHERE s.session_hash=?
         """, (session_hash,)).fetchone()
@@ -239,6 +253,7 @@ def get_session(sid: str) -> dict[str, Any] | None:
     status = row["status"] if "status" in row.keys() else "active"
     return {
         "id": row["github_id"],
+        "provider": row["provider"] if "provider" in row.keys() else "github",
         "login": row["login"],
         "name": row["name"] if "name" in row.keys() else row["login"],
         "avatar_url": row["avatar_url"],
