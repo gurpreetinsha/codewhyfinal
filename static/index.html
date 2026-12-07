@@ -2324,8 +2324,8 @@ async function openAuthorizedReposModal(){
   if(!modal)return;
   modal.style.display='flex';
   const list=$('repos-list');
-  if(!state.authenticated){
-    list.innerHTML=`<div class="empty" style="padding:24px 16px;text-align:center"><div style="font-size:26px;margin-bottom:8px">📁</div><strong style="color:var(--text);font-size:14px;display:block;margin-bottom:6px">Connect your GitHub Account</strong><p style="color:var(--muted);font-size:12px;margin:0 0 14px">Sign in with GitHub to view, select, and analyze your repositories.</p><a class="btn primary" href="/api/auth/github" style="display:inline-block;text-decoration:none;padding:8px 14px;font-size:12px">Sign in with GitHub →</a></div>`;
+  if(!state.authenticated || !state.currentUser?.has_token){
+    list.innerHTML=`<div class="empty" style="padding:24px 16px;text-align:center"><div style="font-size:26px;margin-bottom:8px">📁</div><strong style="color:var(--text);font-size:14px;display:block;margin-bottom:6px">Connect your GitHub Account</strong><p style="color:var(--muted);font-size:12px;margin:0 0 14px">Authorize GitHub to view, select, and analyze your repositories. This will link GitHub to your signed-in Google account.</p><a class="btn primary" href="/api/auth/github" style="display:inline-block;text-decoration:none;padding:8px 14px;font-size:12px">Connect GitHub →</a></div>`;
     return;
   }
   list.innerHTML='<div class="empty">Loading authorized repositories from GitHub…</div>';
@@ -3013,7 +3013,7 @@ async function submitNewIncident(e){
       $('mode-pill').textContent='WORKSPACE';
       const myReposBtn=$('my-repos-btn');
       const curCrumb=document.querySelector('.crumb span')?.textContent;
-      if(myReposBtn)myReposBtn.style.display=(curCrumb==='OVERVIEW'||!curCrumb)?'inline-block':'none';
+      if(myReposBtn)myReposBtn.style.display=(auth.user?.has_token&&(curCrumb==='OVERVIEW'||!curCrumb))?'inline-block':'none';
 
       const auditBtn=$('audit-btn');
       if(auditBtn)auditBtn.style.display='inline-block';
