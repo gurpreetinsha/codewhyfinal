@@ -544,11 +544,6 @@ async def auth_and_tenant_middleware(request: Request, call_next):
     raw_path = request.url.path
     client_ip = request.client.host if request.client else "unknown"
 
-    # Authentication and account-management endpoints are disabled in public demo mode.
-    if raw_path.startswith(("/api/auth/", "/api/account/", "/api/admin/")) or raw_path == "/api/github/repos":
-        from fastapi.responses import JSONResponse
-        return JSONResponse({"detail": "This public workspace does not use accounts or sign-in."}, status_code=404)
-
     # 1. Request Method Validation
     if request.method in {"TRACE", "TRACK", "CONNECT"}:
         record_security_event(
@@ -740,9 +735,6 @@ async def report_vulnerability_endpoint(req: VulnerabilityReportRequest, request
 @app.get("/api/admin/security/stats")
 async def admin_security_stats(request: Request):
     """Security Shield metrics, event totals, rate-limit blocks, and incident counts."""
-    user = getattr(request.state, "user", None)
-    if not user:
-        raise HTTPException(401, "Sign in required.")
     return get_security_stats()
 
 
@@ -797,13 +789,13 @@ async def admin_create_incident(req: IncidentCreateRequest, request: Request):
         description=req.description,
         severity=req.severity,
         endpoint=req.endpoint,
-        actor=user["login"],
+        actor="anonymous",
         assigned_to="Security Incident Team",
     )
     record_security_event(
         event_type="incident.created",
         severity="medium",
-        user=user,
+        user=None,
         endpoint=req.endpoint,
         detail=f"Manual incident {incident['id']} opened: {req.title}",
         metadata={"incident_id": incident["id"]},
@@ -823,7 +815,7 @@ async def admin_update_incident(incident_id: str, req: IncidentUpdateRequest, re
             status=req.status,
             resolution_notes=req.resolution_notes,
             assigned_to=req.assigned_to,
-            admin_user=user,
+            admin_user=None,
         )
         return {"status": "ok", "incident": updated}
     except KeyError as exc:
@@ -833,7 +825,7 @@ async def admin_update_incident(incident_id: str, req: IncidentUpdateRequest, re
 
 @app.get("/api/health")
 async def health():
-    return {"status": "ok", "sarvam_configured": bool(current_sarvam_api_key()), "neo4j_connected": bool(driver), "auth_required": AUTH_REQUIRED, "oauth_configured": oauth_ready()}
+    return {"status": "ok", "sarvam_configured": bool(current_sarvam_api_key()), "neo4j_connected": bool(driver), "auth_required": False, "oauth_configured": False}
 
 @app.get("/api/demo")
 async def demo(request: Request):
