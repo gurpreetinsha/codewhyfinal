@@ -60,7 +60,7 @@ CODEWHY is an AI engineering-intelligence and repository-security workspace. It 
 - Graph: Neo4j Python driver; in-memory graph for the demo/fallback.
 - AI: Sarvam Chat Completions (sarvam-105b by default), Saaras v4 STT, Bulbul v4 Flash TTS.
 - Security intelligence: local static patterns plus OSV advisories.
-- Identity and persistence: GitHub OAuth, encrypted server-side OAuth tokens, SQLite sessions/audit/investigation records.
+- Identity and persistence: Google and GitHub OAuth, encrypted server-side GitHub OAuth tokens, SQLite sessions/audit/investigation records.
 - Deployment: Docker and Docker Compose.
 
 ## Quick start
@@ -178,7 +178,7 @@ If Neo4j is not configured, the demo uses an in-memory graph. The SQLite databas
 ## API overview
 
 - GET /api/health — integration status.
-- GET /api/auth/status, GET /api/auth/github, GET /api/auth/callback, POST /api/auth/logout — authentication; GET /api/github/repos — signed-in user's accessible repositories.
+- GET /api/auth/status, GET /api/auth/github, GET /api/auth/callback, GET /api/auth/google, GET /api/auth/google/callback, POST /api/auth/logout — authentication; GET /api/github/repos — signed-in user's accessible repositories.
 - POST /api/repos/scan — scan a GitHub repository.
 - GET /api/repos/{repo_id}/graph, GET /api/repos/{repo_id}/file, GET /api/repos/{repo_id}/history — codebase exploration.
 - POST /api/repos/{repo_id}/impact — dependency impact.
@@ -250,7 +250,7 @@ CODEWHY includes an examiner-friendly subscription demonstration at `/account`.
 
 ### Bring your own Sarvam AI key
 
-1. Sign in through GitHub.
+1. Sign in through Google or GitHub. To browse private repositories or commit code, also connect GitHub.
 2. Open **Plans & API Keys** from the workspace header.
 3. Paste your Sarvam API key and choose **Validate & save**.
 4. CODEWHY checks the key with a minimal Sarvam chat-completion request, then encrypts it server-side. The raw key is never returned to the browser.
