@@ -1015,12 +1015,12 @@ function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function setLoading(el,on){el.classList.toggle('loading',on)}
 async function loadDemo(){try{const d=await api('/api/demo');render(d);$('mode-pill').textContent='DEMO WORKSPACE';toast('Demo codebase loaded')}catch(e){toast(e.message)}}
-async function loadGitHubRepos(){
+function loadGitHubRepos(){
   const card=$('github-repos-card');if(!card)return;
   const currentCrumb=document.querySelector('.crumb span')?.textContent;
   card.style.display=(currentCrumb==='OVERVIEW'||!currentCrumb)?'block':'none';
   if(true){
-    $('github-repo-count').textContent='CONNECT GITHUB';
+    $('github-repo-count').textContent='PUBLIC URL';
     const action='Paste a public GitHub repository URL in the workspace to analyze it.';
     $('github-repo-list').innerHTML='<div class="empty" style="text-align:center;padding:16px"><p style="margin:0 0 10px;color:var(--muted)">'+action+'</p></div>';
     return;
@@ -2193,7 +2193,7 @@ function escapeHtml(s){if(s==null)return'';return String(s).replace(/&/g,'&amp;'
   activate('overview');
 })();
 
-async function loadAdminUsers(){
+function loadAdminUsers(){
   const tbody=$('users-tbody');
   if(!tbody)return;
   tbody.innerHTML='<tr><td colspan="6" class="empty">Loading registered users…</td></tr>';
@@ -2281,89 +2281,6 @@ async function loadAdminUsers(){
     });
   }catch(err){
     tbody.innerHTML=`<tr><td colspan="6" class="empty" style="color:#ff6b6b">Failed to load users: ${escapeHtml(err.message)}</td></tr>`;
-  }
-}
-
-let authorizedReposCache=null;
-async function openAuthorizedReposModal(){
-  const modal=$('repos-modal');
-  if(!modal)return;
-  modal.style.display='flex';
-  const list=$('repos-list');
-  if(true){
-    list.innerHTML=`<div class="empty" style="padding:24px 16px;text-align:center"><div style="font-size:26px;margin-bottom:8px">📁</div><strong style="color:var(--text);font-size:14px;display:block;margin-bottom:6px">Public repositories only</strong><p style="color:var(--muted);font-size:12px;margin:0 0 14px">Paste a public GitHub repository URL into the workspace to scan it. Account connections are not supported.</p></div>`;
-    return;
-  }
-  list.innerHTML='<div class="empty">Loading authorized repositories from GitHub…</div>';
-  try{
-    const data=await api('/api/auth/repositories');
-    authorizedReposCache=data.repositories||[];
-    renderAuthorizedReposList(authorizedReposCache);
-  }catch(err){
-    list.innerHTML=`<div class="empty" style="color:#ff6b6b">Could not load repositories: ${escapeHtml(err.message)}<br><small style="color:var(--muted)">Only public GitHub repositories are supported.</small></div>`;
-  }
-}
-
-function renderAuthorizedReposList(repos){
-  const list=$('repos-list');
-  if(!list)return;
-  const filter=($('repos-filter-input')?.value||'').toLowerCase().trim();
-  const filtered=repos.filter(r=>(r.name||'').toLowerCase().includes(filter)||(r.full_name||'').toLowerCase().includes(filter));
-  if(!filtered.length){
-    list.innerHTML='<div class="empty">No matching repositories found.</div>';
-    return;
-  }
-  list.innerHTML=filtered.map(r=>`
-    <div style="background:#0d1219;border:1px solid #1f2b38;border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:12px">
-      <div style="overflow:hidden">
-        <div style="display:flex;align-items:center;gap:6px">
-          <strong style="color:var(--lime);font-size:13px">${escapeHtml(r.full_name||r.name)}</strong>
-          ${r.private?'<span class="pill" style="font-size:9px;padding:1px 6px;color:var(--amber);border-color:#4a3b1a">PRIVATE</span>':'<span class="pill" style="font-size:9px;padding:1px 6px;color:var(--muted)">PUBLIC</span>'}
-          ${r.default_branch?`<span style="font-size:10px;color:var(--muted);font-family:var(--mono)">⎇ ${escapeHtml(r.default_branch)}</span>`:''}
-        </div>
-        ${r.description?`<p style="color:var(--muted);font-size:11px;margin:3px 0 0;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:440px">${escapeHtml(r.description)}</p>`:''}
-      </div>
-      <button class="btn primary select-repo-btn" data-url="${escapeHtml(r.html_url||'')}" style="padding:6px 12px;font-size:11px;flex-shrink:0">Select →</button>
-    </div>
-  `).join('');
-
-  list.querySelectorAll('.select-repo-btn').forEach(btn=>{
-    btn.addEventListener('click',()=>{
-      const url=btn.dataset.url;
-      if(url){
-        $('repo-url').value=url;
-        $('repos-modal').style.display='none';
-        $('repo-url').focus();
-        toast('Selected repository: '+url);
-      }
-    });
-  });
-}
-
-function openUserProfileModal(user,auth){
-  const modal=$('user-modal');
-  if(!modal)return;
-  $('user-modal-name').textContent=user.name||user.login||'GitHub User';
-  $('user-modal-login').textContent='@'+(user.login||'user');
-  const avatarImg=$('user-modal-avatar');
-  if(avatarImg){
-    if(user.avatar_url){
-      avatarImg.src=user.avatar_url;
-      avatarImg.style.display='block';
-    }else{
-      avatarImg.style.display='none';
-    }
-  }
-  modal.style.display='flex';
-}
-
-async function disconnectGitHub(){
-  if(!confirm('Are you sure you want to disconnect your GitHub account?\n\nThis will remove your encrypted tokens and end your active session.'))return;
-  try{
-    await api('/api/auth/disconnect',{method:'POST'});
-    location.href='/?auth_success=Disconnected+GitHub+account+successfully';
-  }catch(err){
-    toast(err.message||'Failed to disconnect account');
   }
 }
 
