@@ -6,7 +6,6 @@ import json
 import os
 import re
 import time
-import secrets
 from contextvars import ContextVar
 from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
@@ -646,7 +645,7 @@ async def auth_and_tenant_middleware(request: Request, call_next):
 
     # Ignore any legacy session cookies: this deployment is intentionally anonymous.
     user = None
-    anon_id = request.cookies.get("codewhy_anon", "") or secrets.token_urlsafe(18)
+    anon_id = "anonymous"
     request.state.user = user
     request.state.anonymous_id = anon_id
     # Public demo mode: repository workspaces are accessible without user sessions.
@@ -658,8 +657,6 @@ async def auth_and_tenant_middleware(request: Request, call_next):
     finally:
         _CURRENT_SARVAM_KEY.reset(sarvam_key_token)
         _CURRENT_USER_ID.reset(user_id_token)
-    if not user and not request.cookies.get("codewhy_anon"):
-        response.set_cookie("codewhy_anon", anon_id, httponly=True, secure=request.url.scheme == "https", samesite="lax", max_age=60 * 60 * 24 * 30, path="/")
 
     # 5. Security Headers Injection
     response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains; preload"
